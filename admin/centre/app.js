@@ -19,7 +19,7 @@
       else if (v === true) el.setAttribute(k, "");
       else el.setAttribute(k, v);
     }
-    kids.flat().forEach((c) => { if (c != null && c !== false) el.append(c.nodeType ? c : String(c)); });
+    kids.flat(Infinity).forEach((c) => { if (c != null && c !== false) el.append(c.nodeType ? c : String(c)); });
     return el;
   }
   const nf = (n) => Number(n || 0).toLocaleString("en-NZ");
@@ -121,27 +121,36 @@
     if (!me) return;
     if (dlg.open) dlg.close();
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
-    const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name;
+    const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name;
     document.querySelectorAll(".tab").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
-    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, team: teamView };
+    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
-  const show = (...kids) => { view.textContent = ""; view.append(...kids.flat().filter((k) => k != null && k !== false)); };
+  const show = (...kids) => { view.textContent = ""; view.append(...kids.flat(Infinity).filter((k) => k != null && k !== false)); };
   const head = (title, ...actions) => h("div", { class: "head" }, h("h1", null, title), h("div", { class: "head__actions" }, ...actions));
   const tile = (num, cap) => h("div", { class: "tile" }, h("div", { class: "tile__num" }, nf(num)), h("div", { class: "tile__cap" }, cap));
 
   // ================================================================ HOME
   async function homeView() {
-    const d = await rpc("centre_home");
+    const [d, mine] = await Promise.all([rpc("centre_home"), rpc("release_my_tasks")]);
+    const tick = async (t, box) => { try { await rpc("release_task_toggle", { p_id: t.id, p_done: true }); toast("Done"); homeView(); } catch (e) { box.checked = false; toast(friendly(e), true); } };
     show(
       head("Kia ora" + (me.display_name ? ", " + me.display_name : "")),
       h("div", { class: "tiles" },
         tile(d.fans, "Fans on the list"), tile(d.fans_week, "New this week"),
         tile(d.qr_signups, "QR signups"), tile(d.plays, "Early listens played")),
+      mine.length ? h("section", { class: "panel" }, h("h2", null, "Your tasks"), mine.map((t) => {
+        const box = h("input", { type: "checkbox", id: "mine-" + t.id });
+        box.addEventListener("change", () => tick(t, box));
+        return h("div", { class: "task" }, box, h("label", { for: box.id, class: "task__title" }, t.title),
+          h("div", { class: "task__meta" }, t.overdue && h("span", { class: "tag tag--unsubscribed" }, "overdue"),
+            h("span", null, t.due_date ? new Date(t.due_date + "T00:00:00").toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" }) : "No date"),
+            h("a", { href: "#release/" + t.release_id }, t.release_title)));
+      })) : null,
       h("section", { class: "panel" }, h("h2", null, "Newest fans"),
         d.latest.length ? d.latest.map((f) => h("div", { class: "row" },
           h("div", { class: "row__main" }, h("div", { class: "strong" }, f.first_name || f.email), h("div", { class: "muted" }, [f.first_name ? f.email : "", f.city].filter(Boolean).join(" · "))),
@@ -638,6 +647,119 @@
       h("div", { class: "toolbar toolbar--3" }, acct, days, sort),
       patterns, results);
     await load();
+  }
+
+  // ================================================================ RELEASES
+  const KINDS = [["single", "Single"], ["ep", "EP"], ["album", "Album"], ["video", "Music video"], ["other", "Other"]];
+  // Dates from the database are plain days ("2026-12-03"), so build them in local time to avoid a day's slip.
+  const day = (s) => { if (!s) return null; const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const fmtDay = (s) => (s ? day(s).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" }) : "No date");
+  const countdown = (n) => n == null ? "No release date yet" : n > 1 ? `${n} days to go` : n === 1 ? "Tomorrow" : n === 0 ? "Release day" : n === -1 ? "Released yesterday" : `Released ${-n} days ago`;
+
+  async function releasesView() {
+    const list = await rpc("releases_list");
+    const create = () => {
+      const title = h("input", { id: "relTitle", type: "text", maxlength: "120", placeholder: "Song or release title" });
+      const date = h("input", { id: "relDate", type: "date" });
+      const kind = h("select", { id: "relKind" }, KINDS.map(([v, t]) => h("option", { value: v }, t)));
+      const tpl = h("input", { id: "relTpl", type: "checkbox", checked: true });
+      const out = h("div", { class: "note note--err", role: "status" });
+      const go = async () => {
+        try { const id = await rpc("release_save", { p_id: null, p_title: title.value, p_kind: kind.value, p_release_date: date.value || null, p_use_template: tpl.checked }); dlg.close(); location.hash = "#release/" + id; }
+        catch (e) { out.textContent = friendly(e); }
+      };
+      openDialog(h("h2", null, "New release"), field("Title", title),
+        h("div", { class: "grid2" }, field("Release date", date, "First Thursdays, usually."), field("Type", kind)),
+        h("label", { class: "check", for: "relTpl" }, tpl, h("span", null, "Start with the usual checklist (15 tasks, dated back from release day). You can change any of it.")),
+        out, h("div", { class: "form__actions", style: "margin-top:16px" }, h("button", { class: "btn btn--grad", type: "button", onclick: go }, "Create"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel")));
+      title.focus();
+    };
+    show(head("Releases", me.manager && h("button", { class: "btn btn--ink btn--sm", onclick: create }, "New release")),
+      list.length ? h("div", { class: "dropcards" }, list.map((r) => h("a", { class: "dropcard", href: "#release/" + r.id },
+        h("div", { class: "reel__top" }, h("span", { class: "tag " + (r.days_away != null && r.days_away >= 0 ? "tag--live" : "") }, countdown(r.days_away)),
+          r.overdue > 0 && h("span", { class: "tag tag--unsubscribed" }, r.overdue + " overdue")),
+        h("h3", null, r.title),
+        h("div", { class: "muted" }, (KINDS.find((k) => k[0] === r.kind) || ["", ""])[1] + (r.release_date ? " · " + fmtDay(r.release_date) : "")),
+        h("div", { class: "progress", role: "img", "aria-label": `${r.done} of ${r.tasks} tasks done` }, h("span", { style: `width:${r.tasks ? Math.round((r.done / r.tasks) * 100) : 0}%` })),
+        h("div", { class: "muted" }, r.tasks ? `${r.done} of ${r.tasks} done` + (r.next_task ? ` · next: ${r.next_task.title}` : " · all done") : "No tasks yet"))))
+        : h("div", { class: "panel empty" }, "No releases planned yet. Add one to get a dated checklist for the drop."));
+  }
+
+  async function releaseView(id) {
+    const [data, team, drops, links] = await Promise.all([rpc("release_get", { p_id: id }), rpc("team_list"), rpc("drops_list"), rpc("smart_links_list")]);
+    if (!data) { show(h("a", { class: "back", href: "#releases" }, "← All releases"), h("div", { class: "panel" }, "That release no longer exists.")); return; }
+    const r = data.release, ro = !me.manager, reload = () => releaseView(id);
+    const done = data.tasks.filter((t) => t.done).length;
+
+    const editTask = (t) => {
+      const title = h("input", { id: "tTitle", type: "text", value: t ? t.title : "", maxlength: "200" });
+      const due = h("input", { id: "tDue", type: "date", value: t && t.due_date ? t.due_date : "" });
+      const owner = h("select", { id: "tOwner" }, h("option", { value: "" }, "Nobody yet"), team.members.map((m) => h("option", { value: m.user_id }, m.display_name || m.email)));
+      owner.value = (t && t.owner_id) || "";
+      const out = h("div", { class: "note note--err", role: "status" });
+      const save = async () => {
+        try { await rpc("release_task_save", { p_id: t ? t.id : null, p_release_id: id, p_title: title.value, p_due_date: due.value || null, p_owner_id: owner.value || null }); dlg.close(); toast("Saved"); reload(); }
+        catch (e) { out.textContent = friendly(e); }
+      };
+      openDialog(h("h2", null, t ? "Edit task" : "Add a task"), field("Task", title), h("div", { class: "grid2" }, field("Due", due), field("Who", owner)), out,
+        h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", type: "button", onclick: save }, "Save"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel"),
+          t && h("button", { class: "btn btn--danger btn--sm", type: "button", style: "margin-left:auto",
+            onclick: async () => { try { await rpc("release_task_delete", { p_id: t.id }); dlg.close(); toast("Task deleted"); reload(); } catch (e) { toast(friendly(e), true); } } }, "Delete")));
+      title.focus();
+    };
+    const taskRow = (t) => {
+      const box = h("input", { type: "checkbox", id: "task-" + t.id, checked: t.done });
+      box.addEventListener("change", async () => {
+        try { await rpc("release_task_toggle", { p_id: t.id, p_done: box.checked }); reload(); } catch (e) { box.checked = t.done; toast(friendly(e), true); }
+      });
+      return h("div", { class: "task" + (t.done ? " task--done" : "") },
+        box, h("label", { for: box.id, class: "task__title" }, t.title),
+        h("div", { class: "task__meta" },
+          t.overdue && h("span", { class: "tag tag--unsubscribed" }, "overdue"),
+          h("span", null, fmtDay(t.due_date)), h("span", null, t.owner_name || "Unassigned"),
+          !ro && h("button", { class: "btn btn--soft btn--sm", "aria-label": "Edit task: " + t.title, onclick: () => editTask(t) }, "Edit")));
+    };
+    const group = (label, items) => items.length ? [h("div", { class: "label2", style: "margin:18px 0 6px" }, `${label} (${items.length})`), items.map(taskRow)] : null;
+    const open = data.tasks.filter((t) => !t.done);
+
+    const f = {
+      title: h("input", { id: "rTitle", type: "text", value: r.title, maxlength: "120", disabled: ro }),
+      date: h("input", { id: "rDate", type: "date", value: r.release_date || "", disabled: ro }),
+      kind: h("select", { id: "rKind", disabled: ro }, KINDS.map(([v, t]) => h("option", { value: v }, t))),
+      notes: h("textarea", { id: "rNotes", maxlength: "5000", disabled: ro, placeholder: "Anything the team should know about this release." }),
+      drop: h("select", { id: "rDrop", disabled: ro }, h("option", { value: "" }, "None"), drops.map((d) => h("option", { value: d.id }, d.title))),
+      link: h("select", { id: "rLink", disabled: ro }, h("option", { value: "" }, "None"), links.map((l) => h("option", { value: l.id }, l.title))),
+    };
+    f.kind.value = r.kind; f.notes.value = r.notes || ""; f.drop.value = r.drop_id || ""; f.link.value = r.smart_link_id || "";
+    const save = async () => {
+      try {
+        const moved = r.release_date && f.date.value && r.release_date !== f.date.value && open.length;
+        await rpc("release_save", { p_id: id, p_title: f.title.value, p_kind: f.kind.value, p_release_date: f.date.value || null, p_notes: f.notes.value, p_drop_id: f.drop.value || null, p_smart_link_id: f.link.value || null });
+        toast(moved ? "Saved. Unfinished tasks moved with the new date." : "Saved"); reload();
+      } catch (e) { toast(friendly(e), true); }
+    };
+
+    show(h("a", { class: "back", href: "#releases" }, "← All releases"),
+      head(r.title, !ro && h("button", { class: "btn btn--ink btn--sm", onclick: () => editTask(null) }, "Add task")),
+      h("section", { class: "panel" }, h("div", { class: "statusbar" },
+        h("div", null, h("span", { class: "tag " + (data.days_away != null && data.days_away >= 0 ? "tag--live" : "") }, countdown(data.days_away)),
+          h("p", { class: "muted", style: "margin-top:8px" }, (r.release_date ? fmtDay(r.release_date) + " · " : "") + `${done} of ${data.tasks.length} tasks done`)),
+        h("div", { class: "form__actions" },
+          data.drop && h("a", { class: "btn btn--soft btn--sm", href: "#drop/" + data.drop.id }, "QR drop: " + data.drop.status),
+          data.smart_link && h("a", { class: "btn btn--soft btn--sm", href: "#link/" + data.smart_link.id }, "Smart link: " + (data.smart_link.is_live ? "on" : "off")))),
+        h("div", { class: "progress", style: "margin-top:16px", role: "img", "aria-label": `${done} of ${data.tasks.length} tasks done` }, h("span", { style: `width:${data.tasks.length ? Math.round((done / data.tasks.length) * 100) : 0}%` }))),
+      h("section", { class: "panel" }, h("h2", null, "Checklist"),
+        data.tasks.length ? [group("Overdue", open.filter((t) => t.overdue)), group("To do", open.filter((t) => !t.overdue)), group("Done", data.tasks.filter((t) => t.done))]
+          : h("p", { class: "muted" }, "No tasks yet." + (ro ? "" : " Use “Add task” to start the list.")),
+        h("p", { class: "hint", style: "margin-top:14px" }, "Anyone on the team can tick a task off. Managers set the dates and who's doing what.")),
+      h("section", { class: "panel" }, h("h2", null, "Release details"),
+        field("Title", f.title),
+        h("div", { class: "grid2" }, field("Release date", f.date, "Changing this moves every unfinished task by the same number of days."), field("Type", f.kind)),
+        h("div", { class: "grid2" }, field("QR drop for early listens", f.drop), field("Smart link", f.link)),
+        field("Notes", f.notes),
+        !ro && h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", onclick: save }, "Save changes"),
+          h("button", { class: "btn btn--danger btn--sm", style: "margin-left:auto", onclick: () => confirmBox("Delete this release plan?", "The checklist will be deleted. The QR drop and smart link are not affected.", "Delete plan",
+            async () => { try { await rpc("release_delete", { p_id: id }); toast("Deleted"); location.hash = "#releases"; } catch (e) { toast(friendly(e), true); } }) }, "Delete plan"))));
   }
 
   // ================================================================ SMART LINKS

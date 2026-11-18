@@ -122,6 +122,14 @@ tr.click:hover td{background:#fbf8f5}
 @media (max-width:760px){.compose{grid-template-columns:1fr}}
 
 .select--sm{width:auto;min-height:38px;padding:6px 10px;font-size:14px;border-radius:10px}
+.progress{height:8px;background:rgba(23,18,26,.08);border-radius:100px;overflow:hidden;margin:12px 0 8px}
+.progress span{display:block;height:100%;background:var(--magenta);border-radius:100px}
+.task{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:15px}
+.task input[type=checkbox]{width:22px;height:22px;min-height:22px;padding:0;accent-color:var(--magenta);cursor:pointer}
+.task__title{margin:0;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+.task--done .task__title{font-weight:400;color:var(--ink2);text-decoration:line-through}
+.task__meta{display:flex;align-items:center;gap:12px;font-size:13.5px;color:var(--ink2);flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:760px){.task{grid-template-columns:24px minmax(0,1fr)}.task__meta{grid-column:2;justify-content:flex-start}}
 .banner{background:rgba(154,91,0,.1);border:1px solid rgba(154,91,0,.3);color:#5e3800;border-radius:14px;padding:12px 16px;font-size:14px;margin-bottom:16px}
 .toolbar--3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .label2{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:2px}
