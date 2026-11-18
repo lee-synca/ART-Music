@@ -291,17 +291,34 @@
   }
 
   async function homeView() {
-    const [d, mine, shows, bk, feed] = await Promise.all([rpc("centre_home"), rpc("release_my_tasks"), rpc("shows_list"), me.manager ? rpc("bookings_list") : { unseen: 0 }, rpc("centre_activity", { p_days: 14 }).catch(() => [])]);
+    const [d, mine, shows, bk, feed, hidden] = await Promise.all([rpc("centre_home"), rpc("release_my_tasks"), rpc("shows_list"), me.manager ? rpc("bookings_list") : { unseen: 0 }, rpc("centre_activity", { p_days: 14 }).catch(() => []), rpc("home_prefs_get").catch(() => [])]);
+    // Each person picks which panels their own Home shows. Keep in step with private.home_panels().
+    const PANELS = [["numbers", "Headline numbers", "Fans on the list, new this week, QR signups and plays"], ["shows", "Next shows", "The next confirmed shows"],
+      ["tasks", "Your tasks", "Release tasks assigned to you"], ["activity", "What's been happening", "New fans, sent emails and ticked-off tasks"],
+      ["fans", "Newest fans", "The latest people to join the list"], ["website", "Website", "Shortcuts to the site and its editor"]];
+    const on = (key) => !hidden.includes(key);
+    const choosePanels = () => {
+      const boxes = PANELS.map(([key, label, what]) => { const box = h("input", { type: "checkbox", id: "hp-" + key, checked: on(key) });
+        return [key, box, h("label", { class: "check", for: box.id, style: "margin-bottom:12px" }, box, h("span", null, h("b", null, label), h("br"), h("span", { class: "muted" }, what)))]; });
+      const save = async () => {
+        try { await rpc("home_prefs_save", { p_hidden: boxes.filter(([, box]) => !box.checked).map(([key]) => key) }); dlg.close(); toast("Home updated"); homeView(); }
+        catch (e) { toast(friendly(e), true); }
+      };
+      openDialog(h("h2", null, "Choose your Home panels"),
+        h("p", { class: "muted", style: "margin:-8px 0 16px" }, "This only changes your own Home. Everyone else keeps theirs."),
+        boxes.map((b) => b[2]),
+        h("div", { class: "form__actions", style: "margin-top:8px" }, h("button", { class: "btn btn--grad", type: "button", onclick: save }, "Save"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel")));
+    };
     const upcoming = shows.filter((s) => s.status === "confirmed" && (s.days_away == null || s.days_away >= 0)).slice(0, 3);
     const tick = async (t, box) => { try { await rpc("release_task_toggle", { p_id: t.id, p_done: true }); toast("Done"); homeView(); } catch (e) { box.checked = false; toast(friendly(e), true); } };
     show(
-      head("Kia ora" + (me.display_name ? ", " + me.display_name : "")),
-      h("div", { class: "tiles" },
+      head("Kia ora" + (me.display_name ? ", " + me.display_name : ""), h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: choosePanels }, "Choose panels")),
+      on("numbers") && h("div", { class: "tiles" },
         tile(d.fans, "Fans on the list"), tile(d.fans_week, "New this week"),
         tile(d.qr_signups, "QR signups"), tile(d.plays, "Early listens played")),
       bk.unseen > 0 && h("a", { class: "banner banner--link", href: "#bookings" }, h("b", null, bk.unseen === 1 ? "1 new booking enquiry. " : bk.unseen + " new booking enquiries. "), "Open Bookings to reply."),
-      upcoming.length ? h("section", { class: "panel" }, h("h2", null, "Next shows"), upcoming.map(showRow)) : null,
-      mine.length ? h("section", { class: "panel" }, h("h2", null, "Your tasks"), mine.map((t) => {
+      on("shows") && upcoming.length ? h("section", { class: "panel" }, h("h2", null, "Next shows"), upcoming.map(showRow)) : null,
+      on("tasks") && mine.length ? h("section", { class: "panel" }, h("h2", null, "Your tasks"), mine.map((t) => {
         const box = h("input", { type: "checkbox", id: "mine-" + t.id });
         box.addEventListener("change", () => tick(t, box));
         return h("div", { class: "task" }, box, h("label", { for: box.id, class: "task__title" }, t.title),
@@ -309,18 +326,19 @@
             h("span", null, t.due_date ? new Date(t.due_date + "T00:00:00").toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" }) : "No date"),
             h("a", { href: "#release/" + t.release_id }, t.release_title)));
       })) : null,
-      h("section", { class: "panel" }, h("h2", null, "What's been happening"),
+      on("activity") && h("section", { class: "panel" }, h("h2", null, "What's been happening"),
         feed.length ? feed.slice(0, 12).map((i) => { const l = activityLine(i); return l && h("a", { class: "row row--link", href: l[2] },
           h("div", { class: "row__main" }, h("div", { class: "strong" }, l[0]), l[1] ? h("div", { class: "muted" }, l[1]) : null),
           h("div", { class: "row__side muted" }, ago(i.at))); })
           : h("p", { class: "muted" }, "Nothing in the last two weeks. New fans, sent emails and ticked-off tasks will show up here."),
         feed.length ? h("p", { class: "hint", style: "margin-top:10px" }, "The last two weeks." + (me.manager ? "" : " Bookings are handled by the manager, so they aren't listed here.")) : null),
-      h("section", { class: "panel" }, h("h2", null, "Newest fans"),
+      on("fans") && h("section", { class: "panel" }, h("h2", null, "Newest fans"),
         d.latest.length ? d.latest.map((f) => h("div", { class: "row" },
           h("div", { class: "row__main" }, h("div", { class: "strong" }, f.first_name || f.email), h("div", { class: "muted" }, [f.first_name ? f.email : "", f.city].filter(Boolean).join(" · "))),
           h("div", { class: "row__side muted" }, sourceLabel(f.consent_source) + " · " + fmtDate(f.created_at))))
           : h("p", { class: "muted" }, "No fans yet. They'll appear here as people sign up.")),
-      h("section", { class: "panel" }, h("h2", null, "Website"),
+      PANELS.every(([key]) => !on(key)) && h("div", { class: "panel empty" }, "You've hidden every panel. Use “Choose panels” to bring some back."),
+      on("website") && h("section", { class: "panel" }, h("h2", null, "Website"),
         h("div", { class: "form__actions" },
           h("a", { class: "btn btn--soft", href: "#site" }, me.manager ? "Edit events & news" : "See events & news"),
           h("a", { class: "btn btn--soft", href: "../../", target: "_blank", rel: "noopener" }, "View the site"))),
