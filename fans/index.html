@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A.R.T — Your fan page</title>
+  <meta name="description" content="Your A.R.T early listens, in one place.">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#e8367d">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <style>@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fonts/instrument-sans-latin.woff2') format('woff2')}</style>
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/fan.css">
+  <style>
+    .area__list { display: grid; gap: 12px; margin-top: 20px; }
+    .area__item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px; border: 1px solid var(--line2); border-radius: 16px; background: #fff; }
+    .area__art { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: linear-gradient(140deg, #2b1030, #701a44); display: block; }
+    .area__title { font-weight: 600; font-size: 16.5px; overflow-wrap: anywhere; }
+    .area__sub { font-size: 13.5px; color: var(--ink2); margin: 2px 0 8px; }
+    .area__item .btn { min-height: 40px; padding: 0 18px; font-size: 14px; }
+    .area__h { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); margin: 26px 0 0; }
+  </style>
+</head>
+<body class="fan">
+  <a href="../"><img class="fan__logo" src="../assets/img/logo-dark.png" alt="A.R.T — home"></a>
+
+  <main class="fan__card" aria-live="polite">
+    <div id="s-loading" class="fan__body"><p>Loading…</p></div>
+
+    <!-- no link yet: ask for one by email -->
+    <div id="s-ask" class="fan__body" hidden>
+      <div class="label label--coral">For fans</div>
+      <h1>Your fan page</h1>
+      <p>All your early listens in one place. Enter the email you signed up with and we'll send you a private link. No password needed.</p>
+      <form class="fan__form" id="askForm" novalidate>
+        <div><label for="askEmail">Email</label><input id="askEmail" type="email" autocomplete="email" inputmode="email" required></div>
+        <button class="btn btn--grad" type="submit" id="askBtn">Email me my link</button>
+      </form>
+      <div class="fan__note" id="askNote" role="status"></div>
+    </div>
+
+    <div id="s-sent" class="fan__body" hidden>
+      <div class="label label--coral">Check your inbox</div>
+      <h1>Link on its way</h1>
+      <p>If that email is on the A.R.T list, a private link is on its way to it now. It works for 24 hours.</p>
+      <p>Nothing after a few minutes? Check your spam folder, or make sure it's the email you signed up with.</p>
+      <div class="fan__actions"><a class="btn btn--soft" href="../">Back to artmusic.co.nz</a></div>
+    </div>
+
+    <!-- the link has expired or isn't right -->
+    <div id="s-invalid" class="fan__body" hidden>
+      <div class="label label--coral">Link expired</div>
+      <h1>That link has run out</h1>
+      <p>Fan page links work for 24 hours. Ask for a fresh one and you'll be straight back in.</p>
+      <div class="fan__actions"><a class="btn btn--grad" href="./">Get a new link</a></div>
+    </div>
+
+    <!-- the fan's own page -->
+    <div id="s-area" class="fan__body" hidden>
+      <div class="label label--coral">Your fan page</div>
+      <h1 id="hello">Kia ora</h1>
+      <p id="who"></p>
+      <div id="listensWrap">
+        <h2 class="area__h">Your early listens</h2>
+        <div class="area__list" id="listens"></div>
+      </div>
+      <div id="waitingWrap" hidden>
+        <h2 class="area__h">We'll tell you when these are out</h2>
+        <div class="area__list" id="waiting"></div>
+      </div>
+      <p class="fan__small" id="unsub" style="margin-top:26px"></p>
+    </div>
+  </main>
+
+  <p class="fan__small"><a href="../">artmusic.co.nz</a> · <a href="../privacy.html">Privacy</a></p>
+
+  <script src="../js/centre-config.js"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var show = function (s) { ["loading", "ask", "sent", "invalid", "area"].forEach(function (k) { $("s-" + k).hidden = k !== s; }); };
+    var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+    // The private link's secret arrives after the "#", which browsers never send to a server.
+    var token = (location.hash || "").replace(/^#/, "").trim();
+    if (!ART_API.ready) { $("askNote").textContent = "The fan page isn't switched on yet."; $("askBtn").disabled = true; return show("ask"); }
+
+    $("askForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var note = $("askNote"), btn = $("askBtn"), email = $("askEmail").value.trim();
+      note.className = "fan__note fan__note--err";
+      if (!email) { note.textContent = "Please enter your email."; $("askEmail").focus(); return; }
+      btn.disabled = true; note.className = "fan__note"; note.textContent = "Sending…";
+      ART_API.rpc("fan_area_request", { p_email: email }).then(function () {
+        ART_API.fn("send-queued", {}).catch(function () {}); // send it now rather than waiting for the next round
+        show("sent");
+      }).catch(function (err) {
+        btn.disabled = false; note.className = "fan__note fan__note--err";
+        note.textContent = ART_API.friendly(err, "Something went wrong. Please try again.");
+      });
+    });
+
+    if (!/^[0-9a-f]{32,128}$/.test(token)) return show("ask");
+
+    ART_API.rpc("fan_area_open", { p_token: token }).then(function (d) {
+      if (!d) return show("invalid");
+      $("hello").textContent = d.first_name ? "Kia ora, " + d.first_name : "Kia ora";
+      $("who").textContent = "This is the page for " + d.email + ". It's private to you.";
+
+      var card = function (title, artPath, sub, action) {
+        var item = el("div", "area__item");
+        var img = ART_API.artwork(artPath), art;
+        if (img) { art = new Image(); art.className = "area__art"; art.alt = ""; art.src = img; } else art = el("div", "area__art");
+        var body = el("div"); body.appendChild(el("div", "area__title", title)); body.appendChild(el("div", "area__sub", sub));
+        if (action) body.appendChild(action);
+        item.appendChild(art); item.appendChild(body);
+        return item;
+      };
+      var link = function (href, text, cls) { var a = el("a", "btn " + cls, text); a.href = href; a.rel = "noopener"; return a; };
+
+      (d.listens || []).forEach(function (x) {
+        var sub, action = null;
+        if (x.state === "ok" && x.listen_token) {
+          sub = x.plays_left === 1 ? "Early listen · 1 play left" : "Early listen · " + x.plays_left + " plays left";
+          action = link("../listen/#" + x.listen_token, "Listen", "btn--grad");
+        } else if (x.state === "released") {
+          sub = "Out now";
+          if (/^https:\/\//i.test(x.released_url || "")) action = link(x.released_url, "Listen now", "btn--ink");
+        } else if (x.state === "used_up") sub = "You've used all your early plays. It won't be long until it's out.";
+        else if (x.state === "pending") sub = "Your early-listen link is on its way by email.";
+        else sub = "This early listen has finished.";
+        $("listens").appendChild(card(x.title, x.artwork_path, sub, action));
+      });
+      if (!(d.listens || []).length) {
+        var none = el("p", null, "No early listens yet. Scan a QR code at a show or on a poster to hear the next single before it's out.");
+        $("listens").appendChild(none);
+      }
+      var waiting = (d.waiting || []).filter(function (w) { return !w.is_live; });
+      if (waiting.length) {
+        waiting.forEach(function (w) { $("waiting").appendChild(card(w.title, null, "We'll email you the moment it's out.", null)); });
+        $("waitingWrap").hidden = false;
+      }
+      var unsub = $("unsub");
+      if (d.subscribed && /^[0-9a-f-]{36}$/i.test(d.unsubscribe_token || "")) {
+        unsub.appendChild(document.createTextNode("You're on the A.R.T email list. "));
+        var a = el("a", null, "Unsubscribe"); a.href = "../unsubscribe/#" + d.unsubscribe_token; unsub.appendChild(a);
+      } else unsub.textContent = "You're not getting A.R.T emails at the moment. Sign up again on the home page any time.";
+      show("area");
+    }).catch(function () { show("invalid"); });
+  })();
+  </script>
+</body>
+</html>
