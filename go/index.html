@@ -44,6 +44,32 @@
       </div>
     </div>
 
+    <!-- not out yet: leave an email to be told the moment it is -->
+    <div id="s-soon" hidden>
+      <div id="soonArt"></div>
+      <div class="fan__body">
+        <div class="label label--coral" id="soonSub">Coming soon</div>
+        <h1 id="soonTitle"></h1>
+        <p>It's not out yet. Leave your email and we'll tell you the moment it is.</p>
+        <form class="fan__form" id="soonForm" novalidate>
+          <div><label for="soonEmail">Email</label><input id="soonEmail" type="email" autocomplete="email" inputmode="email" required></div>
+          <div><label for="soonName">First name (optional)</label><input id="soonName" type="text" autocomplete="given-name" maxlength="80"></div>
+          <label class="fan__consent"><input id="soonConsent" type="checkbox" required><span id="soonConsentText">Yes, email me when this is out, plus new music and show news from A.R.T. I can unsubscribe anytime.</span></label>
+          <button class="btn btn--grad" type="submit" id="soonBtn">Tell me when it's out</button>
+        </form>
+        <div class="fan__note" id="soonNote" role="status"></div>
+      </div>
+    </div>
+    <div id="s-thanks" class="fan__body" hidden>
+      <div class="label label--coral">You're on the list</div>
+      <h1>We'll email you</h1>
+      <p>You'll hear from us the moment it's out. In the meantime, all our music is right here.</p>
+      <div class="fan__actions">
+        <a class="btn btn--grad" href="https://open.spotify.com/artist/6cJ05UAQ2Yab1UBcf5CrBU">Listen on Spotify</a>
+        <a class="btn btn--soft" href="../#music">See all releases</a>
+      </div>
+    </div>
+
     <!-- link not found, switched off, or backend not connected -->
     <div id="s-closed" class="fan__body" hidden>
       <div class="label label--coral">A.R.T</div>
@@ -62,7 +88,31 @@
   <script>
   (function () {
     var $ = function (id) { return document.getElementById(id); };
-    var show = function (s) { ["loading", "open", "closed"].forEach(function (k) { $("s-" + k).hidden = k !== s; }); };
+    var show = function (s) { ["loading", "open", "soon", "thanks", "closed"].forEach(function (k) { $("s-" + k).hidden = k !== s; }); };
+    // The link isn't switched on. If the band is collecting "tell me when it's out"
+    // emails for it, show that form; otherwise the general page.
+    var soon = function () {
+      ART_API.rpc("smart_link_soon", { p_slug: slug }).then(function (rows) {
+        var d = rows && rows[0];
+        if (!d) return show("closed");
+        document.title = "A.R.T — " + d.title + " (coming soon)";
+        $("soonTitle").textContent = d.title;
+        var art = $("soonArt"), img = ART_API.artwork(d.artwork_path);
+        if (img) { var im = new Image(); im.className = "fan__art"; im.alt = d.title + " artwork"; im.src = img; art.appendChild(im); }
+        $("soonForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var note = $("soonNote"), btn = $("soonBtn"), email = $("soonEmail").value.trim();
+          note.className = "fan__note fan__note--err";
+          if (!email) { note.textContent = "Please enter your email."; $("soonEmail").focus(); return; }
+          if (!$("soonConsent").checked) { note.textContent = "Please tick the box so we can email you."; $("soonConsent").focus(); return; }
+          btn.disabled = true; note.className = "fan__note"; note.textContent = "Adding you…";
+          ART_API.rpc("smart_link_notify", { p_slug: slug, p_email: email, p_first_name: $("soonName").value, p_consent_text: $("soonConsentText").textContent })
+            .then(function () { show("thanks"); })
+            .catch(function (err) { btn.disabled = false; note.className = "fan__note fan__note--err"; note.textContent = ART_API.friendly(err, "Something went wrong. Please try again."); });
+        });
+        show("soon");
+      }).catch(function () { show("closed"); });
+    };
     var NAMES = { spotify: "Spotify", apple: "Apple Music", youtube_music: "YouTube Music", youtube: "YouTube", amazon: "Amazon Music",
       tidal: "TIDAL", deezer: "Deezer", soundcloud: "SoundCloud", bandcamp: "Bandcamp", tiktok: "TikTok" };
     var q = new URLSearchParams(location.search);
@@ -72,7 +122,7 @@
 
     ART_API.rpc("smart_link_open", { p_slug: slug, p_src: src }).then(function (rows) {
       var d = rows && rows[0];
-      if (!d || !d.platforms || !d.platforms.length) return show("closed");
+      if (!d || !d.platforms || !d.platforms.length) return soon();
       document.title = "A.R.T — " + d.title;
       $("title").textContent = d.title;
       $("subtitle").textContent = d.subtitle || "Out now";

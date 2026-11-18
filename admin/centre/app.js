@@ -24,7 +24,7 @@
   }
   const nf = (n) => Number(n || 0).toLocaleString("en-NZ");
   const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" }) : "");
-  const sourceLabel = (s) => !s ? "" : s === "website" ? "Website" : s.startsWith("drop:") ? "QR · " + s.slice(5) : s.startsWith("import") ? "Imported" : s;
+  const sourceLabel = (s) => !s ? "" : s === "website" ? "Website" : s.startsWith("drop:") ? "QR · " + s.slice(5) : s.startsWith("notify:") ? "“Tell me when it's out” · " + s.slice(7) : s.startsWith("import") ? "Imported" : s;
 
   let toastTimer;
   function toast(msg, isErr) {
@@ -446,6 +446,8 @@
           h("section", { class: "panel" }, h("h2", null, "QR drops scanned"),
             data.drops.length ? data.drops.map((d) => line(h("a", { href: "#drop/" + d.drop_id }, d.title), [d.placement, d.city].filter(Boolean).join(" · "), h("span", { class: "muted" }, fmtDate(d.created_at))))
               : h("p", { class: "muted" }, "None yet.")),
+          data.waiting_for && data.waiting_for.length ? h("section", { class: "panel" }, h("h2", null, "Asked to be told about"),
+            data.waiting_for.map((x) => line(h("a", { href: "#link/" + x.link_id }, x.title), x.is_live ? "It's out, and they've been told" : "Waiting for release", h("span", { class: "muted" }, fmtDate(x.created_at))))) : null,
           h("section", { class: "panel" }, h("h2", null, "Early listens"),
             data.listens.length ? data.listens.map((l) => line(l.title, l.play_count ? `Played ${l.play_count} of ${l.max_plays} · last on ${fmtDate(l.last_played_at)}` : "Link sent, not played yet"))
               : h("p", { class: "muted" }, "No early-listen links yet.")),
@@ -654,7 +656,7 @@
   // Nudges the sender to work through the queue now, rather than waiting for its schedule.
   const kickSender = () => call("/functions/v1/send-queued", { headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
   const pct = (n, of) => (of ? Math.round((n / of) * 100) + "%" : "–");
-  const kindLabel = { broadcast: "Email", drop_auto: "Automatic · QR drop", drop_release: "Automatic · it's out now", welcome: "Automatic · welcome" };
+  const kindLabel = { broadcast: "Email", drop_auto: "Automatic · QR drop", drop_release: "Automatic · it's out now", link_release: "Automatic · it's out now", welcome: "Automatic · welcome" };
   const AUTOS = {
     welcome: ["Welcome email", "Goes to a new fan the first time they join through the website.", "{{first_name}} becomes the fan's name."],
     release: ["“It's out now” email", "Goes to everyone who scanned a QR drop, at the moment you mark that drop as released.", "{{first_name}} becomes the fan's name, {{title}} the song, and {{link}} the released link. A “Listen now” button is added too."],
@@ -1760,6 +1762,7 @@
         if (p.drop.already_emailed) already.push("The “it's out now” email has already gone to the fans who scanned it.");
         else if ((p.drop.will_release || p.drop.status === "released") && !p.drop.fans) already.push("Nobody subscribed has scanned the QR drop, so there's nobody to email.");
       }
+      if (p.link && p.link.waiting) will.push(`Email the ${p.link.waiting === 1 ? "1 fan" : nf(p.link.waiting) + " fans"} who asked to be told when it's out. (Anyone who also scanned the QR drop gets one email, not two.)`);
       const canEmail = p.drop && p.drop.can_email;
       const send = h("input", { id: "rdSend", type: "checkbox", checked: true });
       if (p.tasks && (will.length || canEmail)) will.push(p.tasks === 1 ? "Tick off the matching release-day task on the checklist." : "Tick off the matching release-day tasks on the checklist.");
@@ -1897,7 +1900,17 @@
       if (!quiet) toast("Saved");
     };
     const trySave = async () => { try { await save(); reload(); } catch (e) { toast(friendly(e), true); } };
-    const setLive = async (on) => { try { await save(true); await rpc("smart_link_set_status", { p_id: id, p_live: on }); toast(on ? "Link is on" : "Link is off"); reload(); } catch (e) { toast(friendly(e), true); } };
+    const waiting = data.notified ? 0 : data.notify_count;
+    const doLive = async (on) => { try { await save(true); await rpc("smart_link_set_status", { p_id: id, p_live: on }); if (on && waiting) kickSender(); toast(on ? (waiting ? `Link is on. Telling ${nf(waiting)} ${waiting === 1 ? "fan" : "fans"}.` : "Link is on") : "Link is off"); reload(); } catch (e) { toast(friendly(e), true); } };
+    // switching on also emails the people who asked, so say so first
+    const setLive = (on) => {
+      if (!on || !waiting) return doLive(on);
+      openDialog(h("h2", null, "Switch on and tell " + (waiting === 1 ? "1 fan" : nf(waiting) + " fans") + "?"),
+        h("p", { class: "muted" }, `${waiting === 1 ? "1 person" : nf(waiting) + " people"} asked to be told when “${l.title}” is out. Switching the link on emails them the “it's out now” email straight away. It can't be taken back.`),
+        h("div", { class: "form__actions", style: "margin-top:20px" }, h("button", { class: "btn btn--grad", type: "button", onclick: () => { dlg.close(); doLive(true); } }, "Switch on and email them"),
+          h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Not yet")));
+    };
+    const setNotify = async (on) => { try { await rpc("smart_link_set_notify", { p_id: id, p_on: on }); toast(on ? "The coming-soon page is on" : "The coming-soon page is off"); reload(); } catch (e) { toast(friendly(e), true); } };
 
     const url = goUrl(l.slug), canvas = h("canvas", { role: "img", "aria-label": "QR code for this link" });
     drawQr(canvas, url, 264);
@@ -1917,6 +1930,17 @@
         !ro && h("div", { class: "form__actions" }, l.is_live
           ? h("button", { class: "btn btn--soft", onclick: () => setLive(false) }, "Switch off")
           : h("button", { class: "btn btn--grad", onclick: () => setLive(true) }, "Switch on")))),
+      (!l.is_live || data.notify_count > 0) && h("section", { class: "panel" }, h("h2", null, "Before it's out: “Tell me when it's out”"),
+        h("p", { class: "muted", style: "margin:-6px 0 12px" }, l.is_live
+          ? `${nf(data.notify_count)} ${data.notify_count === 1 ? "fan" : "fans"} asked to be told` + (data.notified ? " and were emailed when the link was switched on." : ".")
+          : l.notify_on ? "While this link is off, visitors see a coming-soon page where they can leave their email. They join the fan list and are emailed the moment you switch the link on."
+          : "While this link is off, visitors just see a general “listen to A.R.T” page. Turn this on to collect emails from people who want to hear it first."),
+        !l.is_live && h("div", { class: "statusbar" },
+          h("div", null, h("span", { class: "tag " + (l.notify_on ? "tag--live" : "") }, l.notify_on ? "collecting emails" : "off"),
+            h("span", { class: "strong", style: "margin-left:12px" }, `${nf(data.notify_count)} waiting`)),
+          !ro && h("div", { class: "form__actions" }, l.notify_on
+            ? h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: () => setNotify(false) }, "Stop collecting")
+            : h("button", { class: "btn btn--ink btn--sm", type: "button", onclick: () => setNotify(true) }, "Start collecting emails")))),
       h("div", { class: "tiles" }, tile(data.views, "Visits"), tile(data.clicks, "Clicks through"),
         h("div", { class: "tile" }, h("div", { class: "tile__num" }, pct(data.clicks, data.views)), h("div", { class: "tile__cap" }, "Click rate")), tile((l.platforms || []).length, "Services")),
       h("section", { class: "panel" }, h("h2", null, "Share it"),
