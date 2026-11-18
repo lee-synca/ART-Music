@@ -121,9 +121,9 @@
     if (!me) return;
     if (dlg.open) dlg.close();
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
-    const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name;
+    const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name === "booking" ? "bookings" : name;
     document.querySelectorAll(".tab").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
-    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, team: teamView };
+    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
@@ -136,13 +136,16 @@
 
   // ================================================================ HOME
   async function homeView() {
-    const [d, mine] = await Promise.all([rpc("centre_home"), rpc("release_my_tasks")]);
+    const [d, mine, shows, bk] = await Promise.all([rpc("centre_home"), rpc("release_my_tasks"), rpc("shows_list"), me.manager ? rpc("bookings_list") : { unseen: 0 }]);
+    const upcoming = shows.filter((s) => s.status === "confirmed" && (s.days_away == null || s.days_away >= 0)).slice(0, 3);
     const tick = async (t, box) => { try { await rpc("release_task_toggle", { p_id: t.id, p_done: true }); toast("Done"); homeView(); } catch (e) { box.checked = false; toast(friendly(e), true); } };
     show(
       head("Kia ora" + (me.display_name ? ", " + me.display_name : "")),
       h("div", { class: "tiles" },
         tile(d.fans, "Fans on the list"), tile(d.fans_week, "New this week"),
         tile(d.qr_signups, "QR signups"), tile(d.plays, "Early listens played")),
+      bk.unseen > 0 && h("a", { class: "banner banner--link", href: "#bookings" }, h("b", null, bk.unseen === 1 ? "1 new booking enquiry. " : bk.unseen + " new booking enquiries. "), "Open Bookings to reply."),
+      upcoming.length ? h("section", { class: "panel" }, h("h2", null, "Next shows"), upcoming.map(showRow)) : null,
       mine.length ? h("section", { class: "panel" }, h("h2", null, "Your tasks"), mine.map((t) => {
         const box = h("input", { type: "checkbox", id: "mine-" + t.id });
         box.addEventListener("change", () => tick(t, box));
@@ -647,6 +650,100 @@
       h("div", { class: "toolbar toolbar--3" }, acct, days, sort),
       patterns, results);
     await load();
+  }
+
+  // ================================================================ BOOKINGS
+  const STAGES = [["enquiry", "New enquiries"], ["quoted", "Quoted"], ["confirmed", "Confirmed"], ["played", "Played"], ["declined", "Declined"]];
+  const money = (n) => (n == null ? "" : "$" + Number(n).toLocaleString("en-NZ", { maximumFractionDigits: 0 }));
+  const showRow = (s) => h("div", { class: "row" },
+    h("div", { class: "row__main" }, h("div", { class: "strong" }, s.event_name), h("div", { class: "muted" }, [s.venue, s.city].filter(Boolean).join(", ") || "Venue to be confirmed")),
+    h("div", { class: "row__side muted", style: "text-align:right" }, h("div", null, h("div", { class: "strong", style: "color:var(--ink)" }, fmtDay(s.event_date)), s.set_time ? h("div", null, s.set_time) : null)));
+
+  async function bookingsView() {
+    if (!me.manager) {
+      // Artists see the shows that are locked in, not the pipeline or the money.
+      const shows = await rpc("shows_list");
+      const up = shows.filter((s) => s.status === "confirmed" && (s.days_away == null || s.days_away >= 0)), past = shows.filter((s) => !up.includes(s)).reverse();
+      show(head("Shows"),
+        h("section", { class: "panel" }, h("h2", null, "Coming up"), up.length ? up.map(showRow) : h("p", { class: "muted" }, "No confirmed shows yet.")),
+        past.length ? h("section", { class: "panel" }, h("h2", null, "Played"), past.map(showRow)) : null,
+        h("p", { class: "muted" }, "Enquiries and fees are handled by the manager."));
+      return;
+    }
+    const data = await rpc("bookings_list");
+    const create = () => {
+      const ev = h("input", { id: "nbEvent", type: "text", maxlength: "160" }), who = h("input", { id: "nbWho", type: "text", maxlength: "120" });
+      const out = h("div", { class: "note note--err", role: "status" });
+      const go = async () => { try { const id = await rpc("booking_save", { p_id: null, p_fields: { event_name: ev.value, contact_name: who.value } }); dlg.close(); location.hash = "#booking/" + id; } catch (e) { out.textContent = friendly(e); } };
+      openDialog(h("h2", null, "Add a booking"), field("Event", ev), field("Contact name", who, "For enquiries that came by phone, email or in person."), out,
+        h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", type: "button", onclick: go }, "Add"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel")));
+      ev.focus();
+    };
+    const card = (b) => h("a", { class: "dropcard" + (b.unseen ? " dropcard--new" : ""), href: "#booking/" + b.id },
+      h("div", { class: "reel__top" }, b.unseen && h("span", { class: "tag tag--live" }, "new"),
+        h("span", { class: "muted" }, b.event_date ? fmtDay(b.event_date) + (b.days_away != null && b.days_away >= 0 ? ` · in ${b.days_away} days` : "") : (b.date_notes || "No date yet")),
+        b.fee != null && h("span", { class: "tag", style: "margin-left:auto" }, money(b.fee))),
+      h("h3", null, b.event_name),
+      h("div", { class: "muted" }, [[b.venue, b.city].filter(Boolean).join(", "), b.organisation || b.contact_name].filter(Boolean).join(" · ")));
+    const groups = STAGES.map(([key, label]) => {
+      const rows = data.rows.filter((b) => b.status === key);
+      if (!rows.length && (key === "declined" || key === "played")) return null;
+      const total = key === "confirmed" ? rows.reduce((s, b) => s + (Number(b.fee) || 0), 0) : 0;
+      return h("section", { class: "stage" }, h("div", { class: "stage__head" }, h("h2", null, label), h("span", { class: "muted" }, rows.length + (total ? " · " + money(total) + " confirmed" : ""))),
+        rows.length ? h("div", { class: "dropcards" }, rows.map(card)) : h("p", { class: "muted stage__empty" }, key === "enquiry" ? "No new enquiries." : "Nothing here yet."));
+    });
+    show(head("Bookings", h("a", { class: "btn btn--soft btn--sm", href: "../../book/", target: "_blank", rel: "noopener" }, "View booking form"), h("button", { class: "btn btn--ink btn--sm", onclick: create }, "Add a booking")), groups);
+  }
+
+  async function bookingView(id) {
+    if (!me.manager) { location.hash = "#bookings"; return; }
+    const data = await rpc("booking_get", { p_id: id });
+    if (!data) { show(h("a", { class: "back", href: "#bookings" }, "← All bookings"), h("div", { class: "panel" }, "That booking no longer exists.")); return; }
+    const b = data.booking, reload = () => bookingView(id);
+    const inp = (k, type, extra) => { const el = h("input", { id: "bk-" + k, type: type || "text", value: b[k] == null ? "" : b[k], ...(extra || {}) }); return el; };
+    const f = {
+      event_name: inp("event_name"), event_type: inp("event_type"), event_date: inp("event_date", "date"), date_notes: inp("date_notes"),
+      venue: inp("venue"), city: inp("city"), audience: inp("audience"), budget: inp("budget"),
+      contact_name: inp("contact_name"), organisation: inp("organisation"), contact_email: inp("contact_email", "email"), contact_phone: inp("contact_phone", "tel"),
+      fee: inp("fee", "text", { inputmode: "decimal", placeholder: "e.g. 4500" }), set_time: inp("set_time", "text", { placeholder: "e.g. 8:30pm, 45 minutes" }),
+      message: h("textarea", { id: "bk-message", style: "min-height:120px" }),
+    };
+    f.message.value = b.message || "";
+    const values = () => Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value]));
+    const save = async (quiet) => { await rpc("booking_save", { p_id: id, p_fields: values() }); if (!quiet) toast("Saved"); };
+    const trySave = async () => { try { await save(); reload(); } catch (e) { toast(friendly(e), true); } };
+    const move = async (s, msg) => { try { await save(true); await rpc("booking_set_status", { p_id: id, p_status: s }); toast(msg); reload(); } catch (e) { toast(friendly(e), true); } };
+    const next = { enquiry: [["quoted", "Mark as quoted"]], quoted: [["confirmed", "Mark as confirmed"]], confirmed: [["played", "Mark as played"]], played: [], declined: [["enquiry", "Reopen"]] }[b.status];
+    const note = h("textarea", { id: "bkNote", style: "min-height:70px", placeholder: "Add a note: a call, what was agreed, what's next…", "aria-label": "New note" });
+    const addNote = async () => { try { await rpc("booking_note_add", { p_id: id, p_body: note.value }); toast("Note added"); reload(); } catch (e) { toast(friendly(e), true); } };
+    const subject = encodeURIComponent("Re: " + b.event_name + " — A.R.T booking");
+
+    show(h("a", { class: "back", href: "#bookings" }, "← All bookings"), head(b.event_name),
+      h("section", { class: "panel" }, h("div", { class: "statusbar" },
+        h("div", null, h("span", { class: "tag tag--" + (b.status === "confirmed" ? "live" : b.status === "played" ? "released" : b.status === "declined" ? "archived" : "") }, b.status),
+          h("p", { class: "muted", style: "margin-top:8px" }, (b.source === "website" ? "Came in through the website" : "Added by hand") + " on " + fmtDate(b.created_at)
+            + (b.event_date ? " · event " + fmtDay(b.event_date) + (data.days_away >= 0 ? `, in ${data.days_away} days` : "") : ""))),
+        h("div", { class: "form__actions" },
+          next.map(([s, label]) => h("button", { class: "btn btn--grad", onclick: () => move(s, "Moved to " + s) }, label)),
+          b.contact_email && h("a", { class: "btn btn--soft", href: `mailto:${b.contact_email}?subject=${subject}` }, "Reply by email"),
+          b.status !== "declined" && b.status !== "played" && h("button", { class: "btn btn--soft", onclick: () => move("declined", "Marked as declined") }, "Decline")))),
+      h("div", { class: "compose" },
+        h("div", null,
+          h("section", { class: "panel" }, h("h2", null, "The event"),
+            field("Event", f.event_name),
+            h("div", { class: "grid2" }, field("Date", f.event_date), field("About the date", f.date_notes), field("Venue", f.venue), field("Town or city", f.city), field("Type", f.event_type), field("Audience", f.audience)),
+            field("Their message", f.message)),
+          h("section", { class: "panel" }, h("h2", null, "Contact"),
+            h("div", { class: "grid2" }, field("Name", f.contact_name), field("Organisation", f.organisation), field("Email", f.contact_email), field("Phone", f.contact_phone)))),
+        h("div", null,
+          h("section", { class: "panel" }, h("h2", null, "The deal"),
+            field("Their budget", f.budget, "As they wrote it."), field("Agreed fee (NZ$)", f.fee, "Only managers can see this."), field("Set time", f.set_time, "Artists see this once the show is confirmed.")),
+          h("section", { class: "panel" }, h("h2", null, "Notes"), note,
+            h("div", { class: "form__actions", style: "margin:10px 0 6px" }, h("button", { class: "btn btn--ink btn--sm", onclick: addNote }, "Add note")),
+            data.notes.map((n) => h("div", { class: "row" }, h("div", { class: "row__main" }, h("div", { style: "white-space:pre-wrap" }, n.body), h("div", { class: "muted" }, n.author + " · " + fmtDate(n.created_at)))))))),
+      h("div", { class: "sendbar" }, h("button", { class: "btn btn--grad", onclick: trySave }, "Save changes"),
+        h("button", { class: "btn btn--danger btn--sm", style: "margin-left:auto", onclick: () => confirmBox("Delete this booking?", "The enquiry, its notes and history will be removed for good. To keep a record, use Decline instead.", "Delete for good",
+          async () => { try { await rpc("booking_delete", { p_id: id }); toast("Deleted"); location.hash = "#bookings"; } catch (e) { toast(friendly(e), true); } }) }, "Delete")));
   }
 
   // ================================================================ WEBSITE (events & news)

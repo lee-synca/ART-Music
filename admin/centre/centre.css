@@ -139,6 +139,12 @@ tr.click:hover td{background:#fbf8f5}
 .addbtn:hover{border-color:var(--magenta);color:var(--magenta)}
 .savebar__status{font-size:14px;font-weight:600;color:var(--ink2)}
 .savebar__status--ok{color:var(--ok)} .savebar__status--err{color:var(--coral)}
+.stage{margin-bottom:26px}
+.stage__head{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.stage__head h2{font-size:19px}
+.stage__empty{background:var(--card);border:1px dashed var(--line2);border-radius:14px;padding:16px}
+.dropcard--new{border-color:var(--magenta);box-shadow:0 0 0 1px var(--magenta)}
+.banner--link{display:block;text-decoration:none;font-weight:400}
 .banner{background:rgba(154,91,0,.1);border:1px solid rgba(154,91,0,.3);color:#5e3800;border-radius:14px;padding:12px 16px;font-size:14px;margin-bottom:16px}
 .toolbar--3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .label2{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:2px}

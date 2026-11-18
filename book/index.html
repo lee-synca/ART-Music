@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book A.R.T — Booking Enquiries | Wellington R&amp;B &amp; Poly Reggae Trio</title>
+  <meta name="description" content="Book A.R.T for your festival, concert or event. Send a booking enquiry to the award-winning Wellington vocal trio's management.">
+  <link rel="canonical" href="https://artmusic.co.nz/book/">
+  <meta name="theme-color" content="#e8367d">
+  <meta property="og:title" content="Book A.R.T">
+  <meta property="og:description" content="Booking enquiries for the back-to-back Pacific Music Award-winning vocal trio.">
+  <meta property="og:image" content="https://artmusic.co.nz/assets/img/og-image.jpg">
+  <meta property="og:url" content="https://artmusic.co.nz/book/">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <style>@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fonts/instrument-sans-latin.woff2') format('woff2')}</style>
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/fan.css">
+  <style>
+    .fan__card--wide { max-width: 640px; }
+    .book__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .fan__form input[type=tel], .fan__form input[type=date], .fan__form select, .fan__form textarea {
+      width: 100%; min-height: 52px; border-radius: 14px; border: 1px solid var(--line2);
+      padding: 0 16px; font-family: var(--sans); font-size: 16px; color: var(--ink); background: #fff;
+    }
+    .fan__form textarea { padding: 14px 16px; min-height: 130px; resize: vertical; line-height: 1.5; }
+    .fan__form h2 { font-size: 17px; margin: 14px 0 0; letter-spacing: -.01em; }
+    .opt { font-weight: 400; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    @media (max-width: 560px) { .book__grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body class="fan">
+  <a href="../"><img class="fan__logo" src="../assets/img/logo-dark.png" alt="A.R.T — home"></a>
+
+  <main class="fan__card fan__card--wide">
+    <div id="s-form" class="fan__body">
+      <div class="label label--coral">Bookings</div>
+      <h1>Book A.R.T</h1>
+      <p>Festivals, concerts, corporate and community events. Tell us about yours and management will come back to you.</p>
+
+      <form class="fan__form" id="form" novalidate>
+        <h2>About you</h2>
+        <div class="book__grid">
+          <div><label for="name">Your name</label><input id="name" type="text" autocomplete="name" maxlength="120" required></div>
+          <div><label for="org">Organisation <span class="opt">(optional)</span></label><input id="org" type="text" autocomplete="organization" maxlength="160"></div>
+          <div><label for="email">Email</label><input id="email" type="email" autocomplete="email" inputmode="email" required></div>
+          <div><label for="phone">Phone <span class="opt">(optional)</span></label><input id="phone" type="tel" autocomplete="tel" maxlength="40"></div>
+        </div>
+
+        <h2>About the event</h2>
+        <div><label for="event">Event name</label><input id="event" type="text" maxlength="160" required></div>
+        <div class="book__grid">
+          <div><label for="type">Type of event</label>
+            <select id="type"><option value="">Choose…</option><option>Festival</option><option>Concert</option><option>Corporate event</option><option>Community event</option><option>Private event</option><option>Other</option></select></div>
+          <div><label for="audience">Expected audience <span class="opt">(optional)</span></label><input id="audience" type="text" maxlength="80" placeholder="e.g. 500"></div>
+          <div><label for="date">Date <span class="opt">(if known)</span></label><input id="date" type="date"></div>
+          <div><label for="dateNotes">Anything about the date <span class="opt">(optional)</span></label><input id="dateNotes" type="text" maxlength="200" placeholder="e.g. flexible, or one of two weekends"></div>
+          <div><label for="venue">Venue <span class="opt">(optional)</span></label><input id="venue" type="text" maxlength="160"></div>
+          <div><label for="city">Town or city</label><input id="city" type="text" autocomplete="address-level2" maxlength="120"></div>
+        </div>
+        <div><label for="budget">Budget <span class="opt">(optional, helps us reply faster)</span></label><input id="budget" type="text" maxlength="120"></div>
+        <div><label for="message">Tell us more</label><textarea id="message" maxlength="4000" placeholder="Set length, other acts, what you have in mind…"></textarea></div>
+
+        <!-- left empty by people; filled by form-spamming bots -->
+        <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>
+
+        <button class="btn btn--grad" id="go" type="submit">Send enquiry</button>
+        <p class="fan__small" style="margin-top:4px">We use these details only to reply to your enquiry. <a href="../privacy.html">Privacy</a></p>
+      </form>
+      <div class="fan__note fan__note--err" id="note" role="alert"></div>
+    </div>
+
+    <div id="s-sent" class="fan__body" hidden>
+      <div class="label label--coral">Sent</div>
+      <h1>Thanks, we've got it.</h1>
+      <p>Management will reply to <strong id="sentTo"></strong>. If it's urgent, email <a href="mailto:ikonmusicnz@gmail.com">ikonmusicnz@gmail.com</a>.</p>
+      <div class="fan__actions"><a class="btn btn--soft" href="../">Back to A.R.T</a></div>
+    </div>
+
+    <!-- shown instead of the form until the booking system is connected -->
+    <div id="s-email" class="fan__body" hidden>
+      <div class="label label--coral">Bookings</div>
+      <h1>Book A.R.T</h1>
+      <p>For festivals, concerts and events, email management with your event, date and location.</p>
+      <div class="fan__actions"><a class="btn btn--grad" href="mailto:ikonmusicnz@gmail.com?subject=Booking%20enquiry%20for%20A.R.T">Email ikonmusicnz@gmail.com</a></div>
+    </div>
+  </main>
+
+  <p class="fan__small"><a href="../">artmusic.co.nz</a> · &copy; A.R.T · IKON Music</p>
+
+  <script src="../js/centre-config.js"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var show = function (s) { ["form", "sent", "email"].forEach(function (k) { $("s-" + k).hidden = k !== s; }); };
+    if (!ART_API.ready) return show("email");
+    var d = new Date(); $("date").min = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+    $("form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var note = $("note"), btn = $("go"), email = $("email").value.trim();
+      var need = function (id, msg) { if ($(id).value.trim()) return false; note.textContent = msg; $(id).focus(); return true; };
+      note.textContent = "";
+      if (need("name", "Please tell us your name.")) return;
+      if (!email || !$("email").checkValidity()) { note.textContent = "Please enter a valid email address."; $("email").focus(); return; }
+      if (need("event", "Please tell us what the event is.")) return;
+      // A filled honeypot means a bot: show the thank-you and send nothing.
+      if ($("website").value) { $("sentTo").textContent = email; return show("sent"); }
+
+      btn.disabled = true; btn.textContent = "Sending…";
+      ART_API.rpc("booking_enquire", {
+        p_name: $("name").value, p_email: email, p_event_name: $("event").value, p_phone: $("phone").value,
+        p_organisation: $("org").value, p_event_type: $("type").value, p_event_date: $("date").value || null,
+        p_date_notes: $("dateNotes").value, p_venue: $("venue").value, p_city: $("city").value,
+        p_audience: $("audience").value, p_budget: $("budget").value, p_message: $("message").value,
+      }).then(function () {
+        $("sentTo").textContent = email; show("sent"); window.scrollTo(0, 0);
+        ART_API.fn("send-queued", {}).catch(function () {}); // so management hears about it straight away
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = "Send enquiry";
+        note.textContent = ART_API.friendly(err, "Something went wrong. Please try again, or email ikonmusicnz@gmail.com.");
+      });
+    });
+  })();
+  </script>
+</body>
+</html>
