@@ -130,6 +130,15 @@ tr.click:hover td{background:#fbf8f5}
 .task--done .task__title{font-weight:400;color:var(--ink2);text-decoration:line-through}
 .task__meta{display:flex;align-items:center;gap:12px;font-size:13.5px;color:var(--ink2);flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:760px){.task{grid-template-columns:24px minmax(0,1fr)}.task__meta{grid-column:2;justify-content:flex-start}}
+.segs{display:inline-flex;gap:4px;background:rgba(23,18,26,.06);border-radius:100px;padding:4px;margin-bottom:16px}
+.seg{border:0;background:transparent;min-height:38px;padding:0 20px;border-radius:100px;font-weight:600;font-size:14.5px;color:var(--ink2)}
+.seg--on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(23,18,26,.15)}
+.panel--assist{background:linear-gradient(100deg,rgba(232,54,125,.06),rgba(255,122,69,.06))}
+.filebox--wide img,.filebox--wide .ph{width:112px;height:72px}
+.addbtn{width:100%;min-height:50px;border-radius:14px;border:1.5px dashed var(--line2);background:transparent;color:var(--ink2);font-weight:600;font-size:15px;margin-bottom:16px}
+.addbtn:hover{border-color:var(--magenta);color:var(--magenta)}
+.savebar__status{font-size:14px;font-weight:600;color:var(--ink2)}
+.savebar__status--ok{color:var(--ok)} .savebar__status--err{color:var(--coral)}
 .banner{background:rgba(154,91,0,.1);border:1px solid rgba(154,91,0,.3);color:#5e3800;border-radius:14px;padding:12px 16px;font-size:14px;margin-bottom:16px}
 .toolbar--3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .label2{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:2px}

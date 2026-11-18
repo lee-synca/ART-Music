@@ -123,7 +123,7 @@
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
     const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name;
     document.querySelectorAll(".tab").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
-    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, team: teamView };
+    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
@@ -158,7 +158,7 @@
           : h("p", { class: "muted" }, "No fans yet. They'll appear here as people sign up.")),
       h("section", { class: "panel" }, h("h2", null, "Website"),
         h("div", { class: "form__actions" },
-          h("a", { class: "btn btn--soft", href: "../" }, "Edit events & news"),
+          h("a", { class: "btn btn--soft", href: "#site" }, me.manager ? "Edit events & news" : "See events & news"),
           h("a", { class: "btn btn--soft", href: "../../", target: "_blank", rel: "noopener" }, "View the site"))),
       h("p", { class: "muted" }, me.manager ? "You're a manager: you can change everything and invite the team." : "You're on the team: you can see everything. The manager makes changes."));
   }
@@ -648,6 +648,137 @@
       patterns, results);
     await load();
   }
+
+  // ================================================================ WEBSITE (events & news)
+  // Saves go through the website editor's backend, which holds the key to the site's
+  // repo. It accepts a manager's Control Centre login, so there is no separate password.
+  const SITE_FIELDS = {
+    events: [
+      { k: "name", label: "Event name" },
+      { k: "eyebrow", label: "Tag above the name", hint: "e.g. Upcoming · Friday" },
+      { k: "date_display", label: "Date, as shown", hint: "e.g. 19–20 February 2027" },
+      { k: "venue", label: "Venue and city" },
+      { k: "lineup", label: "Lineup or description", type: "textarea" },
+      { k: "poster", label: "Poster image", type: "image" },
+      { k: "poster_alt", label: "Poster description", hint: "Read aloud to people using a screen reader." },
+      { k: "tickets_url", label: "Ticket link", hint: "Leave blank to show “Tickets on sale soon”." },
+    ],
+    news: [
+      { k: "label", label: "Tag", hint: "e.g. 2026 · Awards" },
+      { k: "headline", label: "Headline" },
+      { k: "summary", label: "One-line summary", type: "textarea" },
+      { k: "source", label: "Source name", hint: "e.g. RNZ, Rolling Stone" },
+      { k: "link", label: "Article link" },
+      { k: "image", label: "Image", type: "image" },
+      { k: "image_alt", label: "Image description", hint: "Read aloud to people using a screen reader." },
+    ],
+  };
+  const siteState = { tab: "events", data: { events: null, news: null }, dirty: { events: false, news: false } };
+  async function editorCall(path, body) {
+    const r = await fetch(cfg.editor + path, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || "Request failed"); e.status = r.status; throw e; }
+    return j;
+  }
+  // Shrinks a photo in the browser before upload, so pages stay fast.
+  function downscale(file, max = 1400) {
+    return new Promise((resolve, reject) => {
+      const rd = new FileReader();
+      rd.onload = () => { const img = new Image(); img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); resolve(c.toDataURL("image/jpeg", 0.85));
+      }; img.onerror = reject; img.src = rd.result; };
+      rd.onerror = reject; rd.readAsDataURL(file);
+    });
+  }
+  const siteImg = (v) => !v ? "" : /^https?:\/\//.test(v) ? v : new URL("../../" + v, location.href).href;
+  const siteErr = (e) => e.status === 401 ? "Only a manager can change the website." : (e.message && e.message.length < 140 ? e.message : "Something went wrong. Please try again.");
+
+  async function siteView() {
+    if (!cfg.editor) { show(head("Website"), h("div", { class: "panel" }, "The website editor isn't connected.")); return; }
+    // Drafts belong to whoever made them: start clean if a different person has logged in.
+    if (siteState.user !== me.user_id) { siteState.user = me.user_id; siteState.data = { events: null, news: null }; siteState.dirty = { events: false, news: false }; }
+    const type = siteState.tab, ro = !me.manager;
+    if (!siteState.data[type]) {
+      if (ro) {
+        // Artists can't use the editor backend, so show them what's published.
+        const file = type === "events" ? "art-events.json" : "art-news.json";
+        siteState.data[type] = (await fetch(new URL("../../data/" + file, location.href), { cache: "no-store" }).then((r) => r.json()))[type] || [];
+      } else siteState.data[type] = (await editorCall("/api/load", { type }))[type] || [];
+    }
+    const items = siteState.data[type], noun = type === "events" ? "event" : "article";
+    const redraw = () => siteView();
+    const touch = () => { siteState.dirty[type] = true; status.textContent = "Unsaved changes"; status.className = "savebar__status"; };
+    const status = h("span", { class: "savebar__status", role: "status" }, siteState.dirty[type] ? "Unsaved changes" : "");
+
+    const fieldRow = (item, f, i) => {
+      const id = `site-${type}-${i}-${f.k}`;
+      if (f.type === "image") {
+        const file = h("input", { id, type: "file", accept: "image/*", disabled: ro });
+        const stat = h("div", { class: "hint" }, item[f.k] ? "" : "No image yet.");
+        const thumb = item[f.k] ? h("img", { src: siteImg(item[f.k]), alt: "" }) : h("div", { class: "ph" });
+        file.addEventListener("change", async () => {
+          if (!file.files[0]) return; stat.textContent = "Uploading…";
+          try { const j = await editorCall("/api/upload", { filename: (file.files[0].name.replace(/\.[^.]+$/, "") || "image") + ".jpg", dataBase64: await downscale(file.files[0]) }); item[f.k] = j.path; touch(); redraw(); }
+          catch (e) { stat.textContent = siteErr(e); }
+        });
+        return h("div", { class: "field" }, h("label", { for: id }, f.label), h("div", { class: "filebox filebox--wide" }, thumb, h("div", null, file, stat)));
+      }
+      const input = f.type === "textarea" ? h("textarea", { id, disabled: ro, style: "min-height:80px" }) : h("input", { id, type: "text", disabled: ro });
+      input.value = item[f.k] || "";
+      input.addEventListener("input", () => { item[f.k] = input.value; touch(); });
+      return field(f.label, input, f.hint);
+    };
+    const card = (item, i) => h("section", { class: "panel" },
+      h("div", { class: "statusbar", style: "margin-bottom:14px" },
+        h("h2", { style: "margin:0" }, item.name || item.headline || `New ${noun}`),
+        !ro && h("div", { class: "form__actions" },
+          h("button", { class: "btn btn--soft btn--sm", disabled: i === 0, "aria-label": "Move up", onclick: () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; touch(); redraw(); } }, "↑"),
+          h("button", { class: "btn btn--soft btn--sm", disabled: i === items.length - 1, "aria-label": "Move down", onclick: () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; touch(); redraw(); } }, "↓"),
+          h("button", { class: "btn btn--danger btn--sm", onclick: () => confirmBox(`Remove this ${noun}?`, "It comes off the website when you publish.", "Remove", async () => { items.splice(i, 1); touch(); redraw(); }) }, "Remove"))),
+      SITE_FIELDS[type].map((f) => fieldRow(item, f, i)));
+
+    // auto-fill: a poster for events, an article link for news
+    let assist = null;
+    if (!ro && type === "events") {
+      const file = h("input", { id: "assistPoster", type: "file", accept: "image/*" });
+      const note = h("div", { class: "hint" }, "Uploads the poster and fills in what it can read. Check everything before publishing.");
+      file.addEventListener("change", async () => {
+        if (!file.files[0]) return; note.textContent = "Reading the poster…";
+        try { const j = await editorCall("/api/parse-poster", { filename: file.files[0].name, dataBase64: await downscale(file.files[0]) }); const ai = j._ai; delete j._ai; items.unshift(j); touch(); redraw(); toast(ai ? "Poster added. Check the details." : "Poster added. Fill in the details."); }
+        catch (e) { note.textContent = siteErr(e); }
+      });
+      assist = h("section", { class: "panel panel--assist" }, h("h2", null, "Add an event from its poster"), file, note);
+    } else if (!ro) {
+      const link = h("input", { id: "assistLink", type: "url", placeholder: "Paste the article link", "aria-label": "Article link" });
+      const note = h("div", { class: "hint" }, "Fills in the headline, summary, source and image from the page. Check everything before publishing.");
+      const go = async () => {
+        if (!link.value.trim()) return; note.textContent = "Reading the article…";
+        try { const j = await editorCall("/api/parse-url", { url: link.value.trim() }); items.unshift({ label: j.label || "", headline: j.headline || "", summary: j.summary || "", source: j.source || "", link: j.link || "", image: j.image || "", image_alt: j.image_alt || "" }); touch(); redraw(); toast("Article added. Check the details."); }
+        catch (e) { note.textContent = siteErr(e); }
+      };
+      link.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      assist = h("section", { class: "panel panel--assist" }, h("h2", null, "Add news from a link"), h("div", { class: "addrow", style: "margin-top:0" }, link, h("button", { class: "btn btn--ink", onclick: go }, "Fill in")), note);
+    }
+
+    const publish = async (e) => {
+      e.target.disabled = true; status.textContent = "Publishing…";
+      try { await editorCall("/api/save", { type, data: { [type]: items } }); siteState.dirty[type] = false; status.textContent = "Published. Live on the site in about a minute."; status.className = "savebar__status savebar__status--ok"; }
+      catch (err) { status.textContent = siteErr(err); status.className = "savebar__status savebar__status--err"; }
+      e.target.disabled = false;
+    };
+    const tabBtn = (t, label) => h("button", { class: "seg" + (type === t ? " seg--on" : ""), "aria-pressed": String(type === t), onclick: () => { siteState.tab = t; redraw(); } }, label + (siteState.dirty[t] ? " •" : ""));
+
+    show(head("Website", h("a", { class: "btn btn--soft btn--sm", href: "../../", target: "_blank", rel: "noopener" }, "View the site")),
+      h("div", { class: "segs", role: "group", "aria-label": "What to edit" }, tabBtn("events", "Events"), tabBtn("news", "News")),
+      ro && h("p", { class: "muted", style: "margin-bottom:14px" }, "This is what's on the website now. The manager makes changes."),
+      assist,
+      items.length ? items.map(card) : h("div", { class: "panel empty" }, `No ${type} on the website yet.`),
+      !ro && h("button", { class: "addbtn", onclick: () => { items.unshift({}); touch(); redraw(); window.scrollTo(0, 0); } }, `+ Add a blank ${noun}`),
+      !ro && h("div", { class: "sendbar" }, h("button", { class: "btn btn--grad", onclick: publish }, "Save and publish"), status));
+  }
+  window.addEventListener("beforeunload", (e) => { if (siteState.dirty.events || siteState.dirty.news) { e.preventDefault(); e.returnValue = ""; } });
 
   // ================================================================ RELEASES
   const KINDS = [["single", "Single"], ["ep", "EP"], ["album", "Album"], ["video", "Music video"], ["other", "Other"]];

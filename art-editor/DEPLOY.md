@@ -58,3 +58,22 @@ It looks like **`https://art-site-editor.<your-subdomain>.workers.dev`**
 Only the plain variables change — update `GH_OWNER`, `GH_REPO`, `GH_BRANCH`,
 `SITE_DIR`, `ALLOWED_ORIGIN` in the Worker settings. No code changes, no
 re-deploy of the app.
+
+## Letting the Control Centre use this Worker
+
+The Control Centre's Website tab saves events and news through this same Worker, so
+there is only one place that holds the GitHub key. To switch that on:
+
+1. Worker → **Edit code** → replace everything with the current **`worker/worker.js`** → **Deploy**.
+2. Worker → **Settings** → **Variables and Secrets** → add two plain **Text** variables:
+
+| Name | Value |
+|------|-------|
+| `SUPABASE_URL` | the Control Centre's Supabase project URL, e.g. `https://xxxx.supabase.co` |
+| `SUPABASE_KEY` | that project's **publishable** key (not the secret/service key) |
+
+3. Open `https://<worker-url>/api/version`. It should show `"centreLogin": true`.
+
+The shared editor password keeps working alongside. Once everyone uses the Control
+Centre, remove it by deleting the `EDITOR_PASSWORD` secret: password logins then fail
+and only Control Centre managers can save.

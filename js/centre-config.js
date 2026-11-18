@@ -5,11 +5,13 @@
 window.ART_CENTRE = {
   url: "",   // Supabase project URL, e.g. https://xxxx.supabase.co
   key: "",   // Supabase publishable key
+  // The website editor's backend (Cloudflare Worker): saves events and news to the site.
+  editor: "https://art-site-editor.flat-union-a317.workers.dev",
 };
 
 // Local development: talk to the stand-in backend (ControlCentre/dev/server.mjs).
 if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
-  window.ART_CENTRE = { url: "http://localhost:8792", key: "dev" };
+  window.ART_CENTRE = { url: "http://localhost:8792", key: "dev", editor: "http://localhost:8792" };
 }
 
 /* Tiny client for the public pages (no library needed). */

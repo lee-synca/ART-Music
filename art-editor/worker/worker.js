@@ -1,7 +1,9 @@
 /* ============================================================
    A.R.T Site Editor — backend (Cloudflare Worker)
    ------------------------------------------------------------
-   - Password login (issues a signed session).
+   - Two ways in:
+       * the shared editor password (issues a signed session), and
+       * a manager's login from the A.R.T Control Centre (checked with its database).
    - Commits Events/News edits + image uploads to the site's repo.
    - Auto-fill helpers (free, via Cloudflare Workers AI + page metadata):
        /api/parse-url     news URL  -> {headline, summary, source, image, ...}
@@ -11,6 +13,8 @@
    Config (Worker "Variables & Secrets"):
      Secrets:  GH_TOKEN, EDITOR_PASSWORD, SESSION_SECRET
      Variables: GH_OWNER, GH_REPO, GH_BRANCH, SITE_DIR, ALLOWED_ORIGIN
+     Optional, to accept Control Centre logins:
+       Variables: SUPABASE_URL (https://xxxx.supabase.co), SUPABASE_KEY (the publishable key)
    Binding (for auto-fill):  Workers AI, variable name  AI
    ============================================================ */
 
@@ -44,6 +48,22 @@ async function validSession(env, token) {
   } catch { return false; }
 }
 
+// A Control Centre login counts if the centre's database says this person is a manager.
+// The token is the visitor's own login token; the database decides, not this Worker.
+async function isCentreManager(env, token) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_KEY || !token) return false;
+  try {
+    const r = await fetch(env.SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/rpc/centre_me", {
+      method: "POST",
+      headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!r.ok) return false;
+    const rows = await r.json();
+    return Array.isArray(rows) && rows.length === 1 && rows[0].role === "manager";
+  } catch { return false; }
+}
+
 function cors(env) {
   return {
     "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
@@ -65,6 +85,15 @@ async function ghGetSha(env, path) {
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`GitHub GET ${path}: ${r.status}`);
   return (await r.json()).sha;
+}
+// Reads a JSON file straight from the repo, so the editor shows what was last saved
+// even before the public site has finished republishing.
+async function ghGetJson(env, path) {
+  const r = await fetch(`https://api.github.com/repos/${env.GH_OWNER}/${env.GH_REPO}/contents/${path}?ref=${env.GH_BRANCH}`,
+    { headers: { ...ghHeaders(env), Accept: "application/vnd.github.raw+json" } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`GitHub GET ${path}: ${r.status}`);
+  return JSON.parse(await r.text());
 }
 async function ghPut(env, path, contentB64, message) {
   const sha = await ghGetSha(env, path);
@@ -197,7 +226,7 @@ export default {
     try {
       // Unauthenticated health/version check.
       if (url.pathname === "/api/version") {
-        return json(env, 200, { version: "2026-09-03", aiBound: !!env.AI, endpoints: ["login", "save", "upload", "parse-url", "parse-poster"] });
+        return json(env, 200, { version: "2026-11-18", aiBound: !!env.AI, centreLogin: !!(env.SUPABASE_URL && env.SUPABASE_KEY), endpoints: ["login", "load", "save", "upload", "parse-url", "parse-poster"] });
       }
       if (url.pathname === "/api/login" && request.method === "POST") {
         const { password } = await request.json();
@@ -207,7 +236,16 @@ export default {
       }
 
       const auth = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-      if (!(await validSession(env, auth))) return json(env, 401, { error: "Not logged in" });
+      if (!(await validSession(env, auth)) && !(await isCentreManager(env, auth))) return json(env, 401, { error: "Not logged in" });
+
+      if (url.pathname === "/api/load" && request.method === "POST") {
+        const { type } = await request.json();
+        const path = TYPE_PATHS[type];
+        if (!path) return json(env, 400, { error: "Unknown content type" });
+        const dir = env.SITE_DIR ? env.SITE_DIR + "/" : "";
+        const data = await ghGetJson(env, dir + path);
+        return json(env, 200, { [type]: (data && Array.isArray(data[type])) ? data[type] : [] });
+      }
 
       if (url.pathname === "/api/save" && request.method === "POST") {
         const { type, data } = await request.json();
