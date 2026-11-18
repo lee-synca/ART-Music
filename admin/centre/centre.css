@@ -575,3 +575,14 @@ tr.click:focus-visible td{background:var(--hover)}
 .kpi__value--long{font-size:20px;line-height:1.6}
 .segs--wrap{flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .segs--wrap .seg{white-space:nowrap;flex:none;padding:0 14px}
+
+/* record pages: the record's badge, status line and buttons live in the band */
+.ph__row:has(.thumb--lg){align-items:center;flex-wrap:wrap}
+.thumb--lg{width:56px;height:56px;border-radius:16px;font-size:22px;align-self:flex-start}
+.ph__status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}
+.ph__status p{margin:0;font-size:14.5px;color:var(--ink2);overflow-wrap:anywhere}
+.ph__actions .btn{min-height:40px;padding:0 16px;font-size:14px}
+.page--record .page__main{max-width:1320px}
+.kpi__value{text-transform:none}
+.kpi__value::first-letter{text-transform:uppercase}
+@media (max-width:900px){.thumb--lg{width:44px;height:44px;border-radius:13px;font-size:18px}.ph__row:has(.thumb--lg) .ph__text{flex:1 1 200px}}

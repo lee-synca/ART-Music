@@ -304,6 +304,7 @@
     return h("header", { class: "ph" }, h("div", { class: "ph__in" },
       key === "home" && !inside ? null : crumb,
       h("div", { class: "ph__row" },
+        inside ? h("span", { class: "thumb thumb--lg", "aria-hidden": "true" }, (String(title || "?").trim()[0] || "?").toUpperCase()) : null,
         h("div", { class: "ph__text" }, h("h1", null, title), !inside && (key === "home" || info.sub) ? h("p", { class: "ph__sub" }, key === "home"
           ? new Date().toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "long" }) + " · " + (me.manager ? "You're a manager, so you can change everything." : "You're on the team: you can see everything and tick off your tasks.")
           : info.sub) : null),
@@ -558,6 +559,20 @@
     // the old "← All drops" link is replaced by the breadcrumb in the band
     let rest = all.filter((k) => k !== band && !(isEl(k) && k.classList.contains("back")));
     // a row of number tiles straight after the head becomes the band's key numbers
+    // a record's status panel (its tag, one line about it, and its buttons) belongs in the band:
+    // the tag and line go under the title, the buttons beside it
+    if (isEl(rest[0]) && rest[0].classList.contains("panel") && rest[0].firstElementChild && rest[0].firstElementChild.classList.contains("statusbar")) {
+      const panel = rest[0], bar = panel.firstElementChild, status = h("div", { class: "ph__status" });
+      [...bar.children].forEach((part) => {
+        if (part.classList.contains("form__actions")) band.querySelector(".head__actions").prepend(...part.childNodes);
+        else if (part.tagName === "P") status.append(part);
+        else status.append(...part.childNodes);
+      });
+      status.querySelectorAll("p").forEach((p) => p.removeAttribute("style"));
+      band.querySelector(".ph__text").append(status);
+      bar.remove();
+      if (!panel.childElementCount) rest.shift();
+    }
     // a row of section tabs straight after the head sits along the bottom of the band
     let tabs = null;
     if (isEl(rest[0]) && rest[0].classList.contains("segs")) { tabs = rest.shift(); tabs.classList.add("ph__tabs"); band.firstChild.append(tabs); }
@@ -1444,6 +1459,13 @@
           b.status === "confirmed" && h("button", { class: "btn btn--soft", type: "button", onclick: toWebsite }, "Add to the website"),
           b.contact_email && h("a", { class: "btn btn--soft", href: `mailto:${b.contact_email}?subject=${subject}` }, "Reply by email"),
           b.status !== "declined" && b.status !== "played" && h("button", { class: "btn btn--soft", onclick: () => move("declined", "Marked as declined") }, "Decline")))),
+      kpiStrip([
+        { label: "Stage", value: b.status === "enquiry" ? "New enquiry" : b.status, sub: (b.source === "website" ? "from the booking form" : "added by hand") },
+        { label: "Event date", value: b.event_date ? fmtDay(b.event_date) : "Not set", sub: b.event_date ? (data.days_away > 0 ? `in ${data.days_away} days` : data.days_away === 0 ? "today" : "in the past") : (b.date_notes || "no date yet") },
+        { label: "Agreed fee", value: b.fee != null ? money(b.fee) : "–", sub: b.budget ? "their budget: " + b.budget : "no budget given" },
+        { label: "Where", value: b.city || "–", sub: b.venue || "no venue yet" },
+        { label: "Notes", value: nf(data.notes.length), sub: data.notes.length ? "last " + ago(data.notes[0].created_at).toLowerCase() : "none yet" },
+      ]),
       h("div", { class: "compose" },
         h("div", null,
           h("section", { class: "panel" }, h("h2", null, "The event"),
@@ -1575,6 +1597,12 @@
         h("div", { class: "form__actions" },
           c.email && h("a", { class: "btn btn--soft", href: "mailto:" + c.email }, "Email"),
           c.phone && h("a", { class: "btn btn--soft", href: "tel:" + c.phone.replace(/[^\d+]/g, "") }, "Call")))),
+      kpiStrip([
+        { label: "Kind", value: contactKind(c.kind), sub: c.organisation || "no organisation" },
+        { label: "Bookings", value: nf(data.bookings.length), sub: data.bookings.length ? "linked to them" : "none linked yet" },
+        { label: "Notes", value: nf(data.notes.length), sub: data.notes.length ? "last " + ago(data.notes[0].created_at).toLowerCase() : "none yet" },
+        { label: "In contacts since", value: fmtDate(c.created_at), sub: c.city || "no town given" },
+      ]),
       h("div", { class: "compose" },
         h("div", null,
           h("section", { class: "panel" }, h("h2", null, "Details"),
@@ -2181,10 +2209,15 @@
       h("section", { class: "panel" }, h("div", { class: "statusbar" },
         h("div", null, h("span", { class: "tag " + (data.days_away != null && data.days_away >= 0 ? "tag--live" : "") }, countdown(data.days_away)),
           h("p", { class: "muted", style: "margin-top:8px" }, (r.release_date ? fmtDay(r.release_date) + " · " : "") + `${done} of ${data.tasks.length} tasks done`)),
-        h("div", { class: "form__actions" },
-          data.drop && h("a", { class: "btn btn--soft btn--sm", href: "#drop/" + data.drop.id }, "QR drop: " + data.drop.status),
-          data.smart_link && h("a", { class: "btn btn--soft btn--sm", href: "#link/" + data.smart_link.id }, "Smart link: " + (data.smart_link.is_live ? "on" : "off")))),
-        h("div", { class: "progress", style: "margin-top:16px", role: "img", "aria-label": `${done} of ${data.tasks.length} tasks done` }, h("span", { style: `width:${data.tasks.length ? Math.round((done / data.tasks.length) * 100) : 0}%` }))),
+      )),
+      kpiStrip([
+        { label: "Release day", value: data.days_away == null ? "–" : data.days_away < 0 ? "Out" : data.days_away === 0 ? "Today" : data.days_away + (data.days_away === 1 ? " day" : " days"), sub: r.release_date ? fmtDay(r.release_date) : "No date set" },
+        { label: "Checklist", value: data.tasks.length ? Math.round((done / data.tasks.length) * 100) + "%" : "–", sub: `${done} of ${data.tasks.length} done`, progress: data.tasks.length ? done / data.tasks.length : 0 },
+        { label: "Still to do", value: nf(open.length), sub: open.length ? "open tasks" : "nothing left" },
+        { label: "Overdue", value: nf(open.filter((t) => t.overdue).length), sub: open.some((t) => t.overdue) ? "need attention" : "nothing late", tone: open.some((t) => t.overdue) ? "bad" : "good" },
+        { label: "QR drop", value: data.drop ? data.drop.status : "None", sub: data.drop ? "open the drop" : "not linked", href: data.drop ? "#drop/" + data.drop.id : null },
+        { label: "Smart link", value: data.smart_link ? (data.smart_link.is_live ? "On" : "Off") : "None", sub: data.smart_link ? "open the link" : "not linked", href: data.smart_link ? "#link/" + data.smart_link.id : null },
+      ]),
       h("section", { class: "panel" }, h("h2", null, "Checklist"),
         data.tasks.length ? [group("Overdue", open.filter((t) => t.overdue)), group("To do", open.filter((t) => !t.overdue)), group("Done", data.tasks.filter((t) => t.done))]
           : h("p", { class: "muted" }, "No tasks yet." + (ro ? "" : " Use “Add task” to start the list.")),
