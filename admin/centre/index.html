@@ -51,29 +51,46 @@
     </div>
   </div>
 
-  <!-- APP -->
-  <div id="app" class="hide">
-    <header class="top">
-      <div class="top__row">
-        <div class="wm">A·R·T <span class="wm__sub">Control Centre</span></div>
-        <div class="who"><span id="whoEmail"></span><button class="btn btn--soft btn--sm" data-logout>Log out</button></div>
-      </div>
-      <nav class="tabs" aria-label="Sections">
-        <a class="tab" href="#home" data-tab="home">Home</a>
-        <a class="tab" href="#releases" data-tab="releases">Releases</a>
-        <a class="tab" href="#bookings" data-tab="bookings">Bookings</a>
-        <a class="tab" href="#press" data-tab="press">Press kit</a>
-        <a class="tab" href="#fans" data-tab="fans">Fans</a>
-        <a class="tab" href="#drops" data-tab="drops">QR drops</a>
-        <a class="tab" href="#email" data-tab="email">Email</a>
-        <a class="tab" href="#stats" data-tab="stats">Stats</a>
-        <a class="tab" href="#links" data-tab="links">Smart links</a>
-        <a class="tab" href="#radar" data-tab="radar">Reel Radar</a>
-        <a class="tab" href="#site" data-tab="site">Website</a>
-        <a class="tab" href="#team" data-tab="team">Team</a>
+  <!-- APP: menu down the left, the current screen on the right -->
+  <div id="app" class="shell hide">
+    <aside class="side" id="side" aria-label="Main menu">
+      <a class="side__brand" href="#home"><img src="../../assets/img/logo-white.png" alt="A.R.T"><span>Control Centre</span></a>
+      <nav class="side__nav">
+        <a class="nav__item" href="#home" data-tab="home"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H3z"/></svg><span class="nav__label">Home</span></a>
+        <div class="side__group">Releases and shows</div>
+        <a class="nav__item" href="#releases" data-tab="releases"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v15H4zM4 9.5h16M8 3v4M16 3v4M8.5 14.5l2.5 2.5 4.5-4.5"/></svg><span class="nav__label">Releases</span></a>
+        <a class="nav__item" href="#bookings" data-tab="bookings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4zM14 6v12"/></svg><span class="nav__label">Bookings</span><span class="nav__badge" id="badgeBookings" hidden></span></a>
+        <a class="nav__item" href="#press" data-tab="press"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11v16H5zM16 8h3v10a2 2 0 0 1-2 2H7M8 8h5M8 12h5M8 16h5"/></svg><span class="nav__label">Press kit</span></a>
+        <div class="side__group">Audience</div>
+        <a class="nav__item" href="#fans" data-tab="fans"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3.5 5.5"/></svg><span class="nav__label">Fans</span></a>
+        <a class="nav__item" href="#drops" data-tab="drops"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM17.5 14H20M14 17.5V20"/></svg><span class="nav__label">QR drops</span></a>
+        <a class="nav__item" href="#email" data-tab="email"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.5L21 7"/></svg><span class="nav__label">Email</span></a>
+        <a class="nav__item" href="#links" data-tab="links"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="nav__label">Smart links</span></a>
+        <div class="side__group">Insights</div>
+        <a class="nav__item" href="#stats" data-tab="stats"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg><span class="nav__label">Stats</span></a>
+        <a class="nav__item" href="#radar" data-tab="radar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9M12 7.500a4.500 4.500 0 1 0 4.500 4.500M12 12l7-7"/></svg><span class="nav__label">Reel Radar</span></a>
+        <div class="side__group">Site and team</div>
+        <a class="nav__item" href="#site" data-tab="site"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.500 3 14.500 0 18M12 3c-3 3.500-3 14.500 0 18"/></svg><span class="nav__label">Website</span></a>
+        <a class="nav__item" href="#team" data-tab="team"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span class="nav__label">Team</span></a>
       </nav>
-    </header>
-    <main class="wrap" id="view" tabindex="-1"></main>
+      <div class="side__foot">
+        <div class="side__who"><b id="whoName"></b><span id="whoRole"></span></div>
+        <button class="side__logout" data-logout>Log out</button>
+      </div>
+    </aside>
+    <div class="side__scrim" id="scrim" hidden></div>
+
+    <div class="main">
+      <!-- phones and narrow windows: the menu is tucked behind this button -->
+      <header class="mobilebar">
+        <button class="mobilebar__btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="side">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <span class="mobilebar__title" id="mobileTitle">Home</span>
+        <span class="wm">A·R·T</span>
+      </header>
+      <main class="wrap" id="view" tabindex="-1"></main>
+    </div>
   </div>
 
   <dialog id="dialog"><div id="dialogBody"></div></dialog>

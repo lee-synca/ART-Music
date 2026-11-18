@@ -67,7 +67,11 @@
     try { rows = await rpc("centre_me"); } catch (_) { rows = null; }
     if (!rows || !rows[0]) { screen("denied"); return; }
     me = rows[0]; me.manager = me.role === "manager";
-    $("#whoEmail").textContent = me.display_name || me.email;
+    $("#whoName").textContent = me.display_name || me.email;
+    $("#whoRole").textContent = me.manager ? "Manager" : "Artist";
+    // artists see confirmed shows, not the booking pipeline, so the menu says so
+    $('.nav__item[data-tab="bookings"] .nav__label').textContent = me.manager ? "Bookings" : "Shows";
+    refreshBadges();
     screen("app");
     if (/access_token|code=/.test(location.hash + location.search)) history.replaceState(null, "", location.pathname);
     route();
@@ -115,6 +119,23 @@
         h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel")));
   }
 
+  // ---------- menu
+  // On phones the menu slides in from the left; on wider screens it is always there.
+  const shell = $("#app"), menuBtn = $("#menuBtn"), scrim = $("#scrim");
+  function closeMenu() { shell.classList.remove("menu-open"); scrim.hidden = true; menuBtn.setAttribute("aria-expanded", "false"); menuBtn.setAttribute("aria-label", "Open menu"); }
+  function openMenu() { shell.classList.add("menu-open"); scrim.hidden = false; menuBtn.setAttribute("aria-expanded", "true"); menuBtn.setAttribute("aria-label", "Close menu"); const first = $(".nav__item"); if (first) first.focus(); }
+  menuBtn.addEventListener("click", () => (shell.classList.contains("menu-open") ? closeMenu() : openMenu()));
+  scrim.addEventListener("click", closeMenu);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && shell.classList.contains("menu-open")) { closeMenu(); menuBtn.focus(); } });
+  // A count beside Bookings when there are enquiries the manager hasn't opened.
+  async function refreshBadges() {
+    const badge = $("#badgeBookings"); if (!badge || !me) return;
+    let n = 0;
+    if (me.manager) { try { n = (await rpc("bookings_list")).unseen; } catch (_) { n = 0; } }
+    badge.hidden = !n; badge.textContent = n ? String(n) : "";
+    if (n) badge.setAttribute("aria-label", n + (n === 1 ? " new enquiry" : " new enquiries")); else badge.removeAttribute("aria-label");
+  }
+
   // ---------- routing
   const view = $("#view");
   function route() {
@@ -122,7 +143,11 @@
     if (dlg.open) dlg.close();
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
     const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name === "booking" ? "bookings" : name;
-    document.querySelectorAll(".tab").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
+    document.querySelectorAll(".nav__item").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
+    const current = $('.nav__item[aria-current="page"] .nav__label');
+    $("#mobileTitle").textContent = current ? current.textContent : "Home";
+    closeMenu();
+    if (name === "bookings" || name === "home") refreshBadges();
     const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, press: pressView, stats: statsView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
