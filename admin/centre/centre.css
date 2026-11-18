@@ -316,3 +316,7 @@ dialog::backdrop{background:rgba(23,18,26,.45)}
 .chip__x:hover{background:rgba(23,18,26,.12);color:var(--ink)}
 .toolbar--fans{grid-template-columns:1fr 200px 200px}
 @media (max-width:760px){.toolbar--fans{grid-template-columns:1fr}}
+.row--link{color:inherit;font-weight:400;text-decoration:none}
+.row--link:hover .strong{text-decoration:underline}
+.row--link .row__side{white-space:nowrap;font-size:13px}
+@media (max-width:520px){.row--link{flex-direction:column;align-items:flex-start;gap:2px}}

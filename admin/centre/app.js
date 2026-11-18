@@ -249,8 +249,29 @@
   const tile = (num, cap) => h("div", { class: "tile" }, h("div", { class: "tile__num" }, nf(num)), h("div", { class: "tile__cap" }, cap));
 
   // ================================================================ HOME
+  // "3 hours ago", "Yesterday", then a plain date
+  function ago(iso) {
+    const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (mins < 2) return "Just now";
+    if (mins < 60) return mins + " minutes ago";
+    if (mins < 24 * 60) { const hrs = Math.round(mins / 60); return hrs === 1 ? "1 hour ago" : hrs + " hours ago"; }
+    if (mins < 48 * 60) return "Yesterday";
+    return fmtDate(iso);
+  }
+  // One line of the activity feed: [what happened, extra detail, where it links to]
+  function activityLine(i) {
+    const fans = (n) => (n === 1 ? "1 fan" : nf(n) + " fans");
+    if (i.kind === "fans") return [i.n === 1 ? "1 new fan" : nf(i.n) + " new fans", "Joined via " + (sourceLabel(i.source) || "an unknown route"), "#fans"];
+    if (i.kind === "unsubscribed") return [fans(i.n) + " unsubscribed", "They won't get any more emails", "#fans"];
+    if (i.kind === "email") return ["Email sent: “" + (i.subject || "(no subject)") + "”", "To " + fans(i.n), "#mail/" + i.id];
+    if (i.kind === "task") return [(i.who || "Someone") + " ticked off “" + i.title + "”", i.release, "#release/" + i.release_id];
+    if (i.kind === "enquiry") return ["New booking enquiry: " + i.event, [i.from, i.city].filter(Boolean).join(" · "), "#booking/" + i.id];
+    if (i.kind === "confirmed") return ["Show confirmed: " + i.event, i.city || "", "#booking/" + i.id];
+    return null;
+  }
+
   async function homeView() {
-    const [d, mine, shows, bk] = await Promise.all([rpc("centre_home"), rpc("release_my_tasks"), rpc("shows_list"), me.manager ? rpc("bookings_list") : { unseen: 0 }]);
+    const [d, mine, shows, bk, feed] = await Promise.all([rpc("centre_home"), rpc("release_my_tasks"), rpc("shows_list"), me.manager ? rpc("bookings_list") : { unseen: 0 }, rpc("centre_activity", { p_days: 14 }).catch(() => [])]);
     const upcoming = shows.filter((s) => s.status === "confirmed" && (s.days_away == null || s.days_away >= 0)).slice(0, 3);
     const tick = async (t, box) => { try { await rpc("release_task_toggle", { p_id: t.id, p_done: true }); toast("Done"); homeView(); } catch (e) { box.checked = false; toast(friendly(e), true); } };
     show(
@@ -268,6 +289,12 @@
             h("span", null, t.due_date ? new Date(t.due_date + "T00:00:00").toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" }) : "No date"),
             h("a", { href: "#release/" + t.release_id }, t.release_title)));
       })) : null,
+      h("section", { class: "panel" }, h("h2", null, "What's been happening"),
+        feed.length ? feed.slice(0, 12).map((i) => { const l = activityLine(i); return l && h("a", { class: "row row--link", href: l[2] },
+          h("div", { class: "row__main" }, h("div", { class: "strong" }, l[0]), l[1] ? h("div", { class: "muted" }, l[1]) : null),
+          h("div", { class: "row__side muted" }, ago(i.at))); })
+          : h("p", { class: "muted" }, "Nothing in the last two weeks. New fans, sent emails and ticked-off tasks will show up here."),
+        feed.length ? h("p", { class: "hint", style: "margin-top:10px" }, "The last two weeks." + (me.manager ? "" : " Bookings are handled by the manager, so they aren't listed here.")) : null),
       h("section", { class: "panel" }, h("h2", null, "Newest fans"),
         d.latest.length ? d.latest.map((f) => h("div", { class: "row" },
           h("div", { class: "row__main" }, h("div", { class: "strong" }, f.first_name || f.email), h("div", { class: "muted" }, [f.first_name ? f.email : "", f.city].filter(Boolean).join(" · "))),
