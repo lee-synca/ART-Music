@@ -961,6 +961,44 @@
     const note = h("textarea", { id: "bkNote", style: "min-height:70px", placeholder: "Add a note: a call, what was agreed, what's next…", "aria-label": "New note" });
     const addNote = async () => { try { await rpc("booking_note_add", { p_id: id, p_body: note.value }); toast("Note added"); reload(); } catch (e) { toast(friendly(e), true); } };
     const subject = encodeURIComponent("Re: " + b.event_name + " — A.R.T booking");
+    // Puts a confirmed show on the public website's events list, through the website
+    // editor's backend. Only the public details go: never the fee, contact or notes.
+    const sameEvent = (a, c) => String(a || "").trim().toLowerCase().replace(/\s+/g, " ") === String(c || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const toWebsite = async () => {
+      if (!cfg.editor) { toast("The website editor isn't connected.", true); return; }
+      let events;
+      try { await save(true); events = (await editorCall("/api/load", { type: "events" })).events || []; } catch (e) { toast(e.status ? siteErr(e) : friendly(e), true); return; }
+      if (events.some((ev) => sameEvent(ev.name, f.event_name.value))) {
+        openDialog(h("h2", null, "Already on the website"), h("p", { class: "muted" }, `There's already an event called “${f.event_name.value.trim()}” on the website's events list, so nothing was added. You can change it in the Website tab.`),
+          h("div", { class: "form__actions", style: "margin-top:20px" }, h("a", { class: "btn btn--ink", href: "#site" }, "Open the Website tab"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Close")));
+        return;
+      }
+      const when = f.event_date.value ? day(f.event_date.value).toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+      const name = h("input", { id: "wsName", type: "text", value: f.event_name.value.trim(), maxlength: "160" });
+      const date = h("input", { id: "wsDate", type: "text", value: when, maxlength: "80" });
+      const venue = h("input", { id: "wsVenue", type: "text", value: [f.venue.value.trim(), f.city.value.trim()].filter(Boolean).join(", "), maxlength: "200" });
+      const out = h("div", { class: "note note--err", role: "status" });
+      const go = async (e) => {
+        if (!name.value.trim()) { out.textContent = "Give the event a name."; return; }
+        e.target.disabled = true;
+        try {
+          // load again right before saving, so nothing published in the meantime is lost
+          const latest = (await editorCall("/api/load", { type: "events" })).events || [];
+          if (latest.some((ev) => sameEvent(ev.name, name.value))) { out.textContent = "An event with that name is already on the website."; e.target.disabled = false; return; }
+          const item = { name: name.value.trim(), eyebrow: "Upcoming", date_display: date.value.trim(), venue: venue.value.trim(), lineup: "", poster: "", poster_alt: "", tickets_url: "" };
+          await editorCall("/api/save", { type: "events", data: { events: [item].concat(latest) } });
+          // keep the Website tab in step: add it to an unsaved draft, or reload a clean copy
+          if (siteState.dirty.events && siteState.data.events) siteState.data.events.unshift({ ...item }); else siteState.data.events = null;
+          await rpc("booking_note_add", { p_id: id, p_body: "Added to the website's events list" }).catch(() => null);
+          dlg.close(); toast("Added. It will be on the website in about a minute."); reload();
+        } catch (err) { e.target.disabled = false; out.textContent = err.status ? siteErr(err) : friendly(err); }
+      };
+      openDialog(h("h2", null, "Add this show to the website"),
+        h("p", { class: "muted", style: "margin:-8px 0 16px" }, "This is what the public will see. The fee, the contact and your notes are never published."),
+        field("Event name", name), field("Date, as shown", date, "Write it however you'd like it to read."), field("Venue and city", venue), out,
+        h("p", { class: "hint" }, "It goes to the top of the events list and is published straight away. Add a poster, lineup or ticket link afterwards in the Website tab."),
+        h("div", { class: "form__actions", style: "margin-top:16px" }, h("button", { class: "btn btn--grad", type: "button", onclick: go }, "Publish to the website"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel")));
+    };
     const toContacts = async () => { try { await save(true); const cid = await rpc("contact_from_booking", { p_booking_id: id }); toast("Saved to contacts"); location.hash = "#contact/" + cid; } catch (e) { toast(friendly(e), true); } };
 
     show(h("a", { class: "back", href: "#bookings" }, "← All bookings"), head(b.event_name),
@@ -970,6 +1008,7 @@
             + (b.event_date ? " · event " + fmtDay(b.event_date) + (data.days_away >= 0 ? `, in ${data.days_away} days` : "") : ""))),
         h("div", { class: "form__actions" },
           next.map(([s, label]) => h("button", { class: "btn btn--grad", onclick: () => move(s, "Moved to " + s) }, label)),
+          b.status === "confirmed" && h("button", { class: "btn btn--soft", type: "button", onclick: toWebsite }, "Add to the website"),
           b.contact_email && h("a", { class: "btn btn--soft", href: `mailto:${b.contact_email}?subject=${subject}` }, "Reply by email"),
           b.status !== "declined" && b.status !== "played" && h("button", { class: "btn btn--soft", onclick: () => move("declined", "Marked as declined") }, "Decline")))),
       h("div", { class: "compose" },
