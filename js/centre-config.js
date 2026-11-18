@@ -9,9 +9,13 @@ window.ART_CENTRE = {
   editor: "https://art-site-editor.flat-union-a317.workers.dev",
 };
 
-// Local development: talk to the stand-in backend (ControlCentre/dev/server.mjs).
+// Local development: talk to the stand-in backend (ControlCentre/dev/server.mjs), which
+// runs one port above the site (site on 8791, backend on 8792).
 if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
-  window.ART_CENTRE = { url: "http://localhost:8792", key: "dev", editor: "http://localhost:8792" };
+  (function () {
+    var backend = "http://localhost:" + ((Number(location.port) || 8791) + 1);
+    window.ART_CENTRE = { url: backend, key: "dev", editor: backend };
+  })();
 }
 
 /* Tiny client for the public pages (no library needed). */

@@ -181,8 +181,7 @@
   function sClose() { sBox.hidden = true; sInput.setAttribute("aria-expanded", "false"); sInput.removeAttribute("aria-activedescendant"); sActive = -1; }
   function sGo(r) {
     sInput.value = ""; sClose(); sInput.blur();
-    if (r.kind === "fan") { fanState.search = r.title; fanState.status = ""; fanState.page = 0; if (location.hash === "#fans") route(); else location.hash = "#fans"; return; }
-    location.hash = "#" + { booking: "booking", release: "release", drop: "drop", link: "link", mail: "mail" }[r.kind] + "/" + r.id;
+    location.hash = "#" + { fan: "fan", booking: "booking", release: "release", drop: "drop", link: "link", mail: "mail" }[r.kind] + "/" + r.id;
   }
   function sMark(i) {
     const opts = sOptions(); if (!opts.length) return;
@@ -224,14 +223,14 @@
     if (!me) return;
     if (dlg.open) dlg.close();
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
-    const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name === "booking" ? "bookings" : name;
+    const tab = name === "fan" ? "fans" : name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name === "booking" ? "bookings" : name;
     document.querySelectorAll(".nav__item").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
     const current = $('.nav__item[aria-current="page"] .nav__label');
     $("#mobileTitle").textContent = current ? current.textContent : "Home";
     closeMenu();
     closePops();
     refreshBadges();
-    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, press: pressView, stats: statsView, team: teamView };
+    const pages = { home: homeView, fans: fansView, fan: fanView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, press: pressView, stats: statsView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).then(() => {
@@ -299,10 +298,8 @@
       list.append(
         h("div", { class: "tablewrap" }, h("table", null,
           h("thead", null, h("tr", null, ["Email", "Name", "Town", "Joined via", "Joined", "Status"].map((t) => h("th", null, t)))),
-          h("tbody", null, d.rows.map((f) => h("tr", { class: me.manager ? "click" : "", tabindex: me.manager ? "0" : null,
-            onclick: me.manager ? () => editFan(f, load) : null,
-            onkeydown: me.manager ? (e) => { if (e.key === "Enter") editFan(f, load); } : null },
-            h("td", { class: "strong" }, f.email), h("td", null, f.first_name || ""), h("td", null, f.city || ""),
+          h("tbody", null, d.rows.map((f) => h("tr", { class: "click", onclick: (e) => { if (!e.target.closest("a")) location.hash = "#fan/" + f.id; } },
+            h("td", { class: "strong" }, h("a", { class: "plainlink", href: "#fan/" + f.id }, f.email)), h("td", null, f.first_name || ""), h("td", null, f.city || ""),
             h("td", null, sourceLabel(f.consent_source)), h("td", null, fmtDate(f.created_at)),
             h("td", null, h("span", { class: "tag tag--" + f.status }, f.status))))))),
         h("div", { class: "pager" },
@@ -321,26 +318,58 @@
     await load();
   }
 
-  function editFan(f, reload) {
-    const name = h("input", { id: "fName", type: "text", value: f.first_name || "", maxlength: "80" });
-    const city = h("input", { id: "fCity", type: "text", value: f.city || "", maxlength: "80" });
-    const notes = h("textarea", { id: "fNotes", maxlength: "2000" }); notes.value = f.notes || "";
-    const st = h("select", { id: "fStatus" }, ["subscribed", "unsubscribed", "bounced", "complained"].map((s) => h("option", { value: s }, s[0].toUpperCase() + s.slice(1))));
+  // One fan: how they joined, what they agreed to, and everything they've done since.
+  const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString("en-NZ", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+  const mailStatus = (m) => m.clicked_at ? ["Clicked", "tag--live"] : m.opened_at ? ["Opened", "tag--released"] : m.status === "bounced" ? ["Bounced", "tag--bounced"] : m.status === "complained" ? ["Marked as spam", "tag--complained"]
+    : m.status === "failed" ? ["Not sent", "tag--bounced"] : m.status === "queued" ? ["Waiting to send", ""] : ["Sent", ""];
+  async function fanView(id) {
+    const data = await rpc("fan_get", { p_id: id });
+    if (!data) { show(h("a", { class: "back", href: "#fans" }, "← All fans"), h("div", { class: "panel" }, "That fan is no longer on the list.")); return; }
+    const f = data.fan, ro = !me.manager, reload = () => fanView(id);
+    const name = h("input", { id: "fName", type: "text", value: f.first_name || "", maxlength: "80", disabled: ro });
+    const city = h("input", { id: "fCity", type: "text", value: f.city || "", maxlength: "80", disabled: ro });
+    const notes = h("textarea", { id: "fNotes", maxlength: "2000", disabled: ro, placeholder: ro ? "" : "Anything worth remembering about this fan." }); notes.value = f.notes || "";
+    const st = h("select", { id: "fStatus", disabled: ro }, ["subscribed", "unsubscribed", "bounced", "complained"].map((s) => h("option", { value: s }, s[0].toUpperCase() + s.slice(1))));
     st.value = f.status === "pending" ? "subscribed" : f.status;
     const save = async () => {
-      try { await rpc("fan_update", { p_id: f.id, p_first_name: name.value, p_city: city.value, p_notes: notes.value, p_status: st.value }); dlg.close(); toast("Saved"); reload(); }
+      try { await rpc("fan_update", { p_id: id, p_first_name: name.value, p_city: city.value, p_notes: notes.value, p_status: st.value }); toast("Saved"); reload(); }
       catch (e) { toast(friendly(e), true); }
     };
-    openDialog(h("h2", null, f.email),
-      h("p", { class: "muted", style: "margin:-8px 0 16px" }, `Joined ${fmtDate(f.created_at)} via ${sourceLabel(f.consent_source) || "unknown"}${f.confirmed ? " · email confirmed" : ""}`),
-      h("div", { class: "grid2" }, field("First name", name), field("Town or city", city)),
-      field("Status", st, "Only subscribed fans receive emails."), field("Notes", notes),
-      h("div", { class: "form__actions" },
-        h("button", { class: "btn btn--grad", type: "button", onclick: save }, "Save"),
-        h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel"),
-        h("button", { class: "btn btn--danger btn--sm", type: "button", style: "margin-left:auto",
-          onclick: () => confirmBox("Delete this fan?", `${f.email} and their history will be removed for good. Use this for privacy requests; to just stop emails, set them to Unsubscribed.`, "Delete for good",
-            async () => { try { await rpc("fan_delete", { p_id: f.id }); toast("Deleted"); reload(); } catch (e) { toast(friendly(e), true); } }) }, "Delete")));
+    const plays = data.listens.reduce((s, l) => s + l.play_count, 0), sent = data.emails.filter((m) => m.sent_at), opened = sent.filter((m) => m.opened_at);
+    const line = (main, sub, side) => h("div", { class: "row" }, h("div", { class: "row__main" }, h("div", { class: "strong" }, main), sub ? h("div", { class: "muted" }, sub) : null), side ? h("div", { class: "row__side" }, side) : null);
+
+    show(h("a", { class: "back", href: "#fans" }, "← All fans"), head(f.first_name || f.email),
+      h("section", { class: "panel" }, h("div", { class: "statusbar" },
+        h("div", null, h("span", { class: "tag tag--" + f.status }, f.status),
+          h("p", { class: "muted", style: "margin-top:8px;overflow-wrap:anywhere" }, [f.first_name ? f.email : "", [f.city, f.country].filter(Boolean).join(", "), "Joined " + fmtDate(f.created_at) + " via " + (sourceLabel(f.consent_source) || "unknown")].filter(Boolean).join(" · "))),
+        f.status === "subscribed" ? null : h("p", { class: "muted" }, f.status === "unsubscribed" ? "They unsubscribed" + (f.unsubscribed_at ? " on " + fmtDate(f.unsubscribed_at) : "") + ", so they get no emails." : "This address gets no emails."))),
+      h("div", { class: "tiles" }, tile(data.drops.length, "QR drops scanned"), tile(plays, "Early listens played"), tile(sent.length, "Emails received"), tile(opened.length, "Emails opened")),
+      h("div", { class: "compose" },
+        h("div", null,
+          h("section", { class: "panel" }, h("h2", null, "Details"),
+            h("div", { class: "grid2" }, field("First name", name), field("Town or city", city)),
+            field("Status", st, "Only subscribed fans receive emails."), field("Notes", notes, ro ? null : "Only the team sees these."),
+            !ro && h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", type: "button", onclick: save }, "Save changes"),
+              h("button", { class: "btn btn--danger btn--sm", type: "button", style: "margin-left:auto",
+                onclick: () => confirmBox("Delete this fan?", `${f.email} and their history will be removed for good. Use this for privacy requests; to just stop emails, set them to Unsubscribed.`, "Delete for good",
+                  async () => { try { await rpc("fan_delete", { p_id: id }); toast("Deleted"); location.hash = "#fans"; } catch (e) { toast(friendly(e), true); } }) }, "Delete"))),
+          h("section", { class: "panel" }, h("h2", null, "Consent record"),
+            line("When they agreed", f.consent_at ? fmtWhen(f.consent_at) : "Not recorded"),
+            line("Where", sourceLabel(f.consent_source) || "Not recorded"),
+            line("What they agreed to", f.consent_text ? "“" + f.consent_text + "”" : "Not recorded"),
+            line("Email confirmed", f.confirmed_at ? "Yes, they opened a link we emailed on " + fmtDate(f.confirmed_at) : "Not yet. This happens the first time they open an early-listen link."),
+            h("p", { class: "hint", style: "margin-top:10px" }, "Kept as proof that this person asked to hear from A.R.T."))),
+        h("div", null,
+          h("section", { class: "panel" }, h("h2", null, "QR drops scanned"),
+            data.drops.length ? data.drops.map((d) => line(h("a", { href: "#drop/" + d.drop_id }, d.title), [d.placement, d.city].filter(Boolean).join(" · "), h("span", { class: "muted" }, fmtDate(d.created_at))))
+              : h("p", { class: "muted" }, "None yet.")),
+          h("section", { class: "panel" }, h("h2", null, "Early listens"),
+            data.listens.length ? data.listens.map((l) => line(l.title, l.play_count ? `Played ${l.play_count} of ${l.max_plays} · last on ${fmtDate(l.last_played_at)}` : "Link sent, not played yet"))
+              : h("p", { class: "muted" }, "No early-listen links yet.")),
+          h("section", { class: "panel" }, h("h2", null, "Emails"),
+            data.emails.length ? data.emails.map((m) => { const [label, cls] = mailStatus(m);
+              return line(m.subject || "(no subject)", (kindLabel[m.kind] || "Email") + " · " + fmtDate(m.sent_at || m.created_at), h("span", { class: "tag " + cls }, label)); })
+              : h("p", { class: "muted" }, "No emails sent to this fan yet.")))));
   }
 
   // Accepts pasted emails or a CSV with a header row containing "email".
