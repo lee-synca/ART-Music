@@ -570,6 +570,7 @@
         btn.disabled = true; note.textContent = 'Signing you up…';
         window.ART_API.rpc('fan_signup', { p_email: email, p_source: 'website', p_consent_text: CONSENT }).then(function () {
           form.reset(); note.textContent = 'You’re on the list. See you on the first Thursday.';
+          window.ART_API.fn('send-queued', {}).catch(function () {}); // sends the welcome email now, if it's switched on
         }).catch(function (err) {
           note.textContent = window.ART_API.friendly(err, 'Something went wrong. Please try again.');
         }).then(function () { btn.disabled = false; });

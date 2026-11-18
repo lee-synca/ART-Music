@@ -616,10 +616,30 @@
   // Nudges the sender to work through the queue now, rather than waiting for its schedule.
   const kickSender = () => call("/functions/v1/send-queued", { headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
   const pct = (n, of) => (of ? Math.round((n / of) * 100) + "%" : "–");
-  const kindLabel = { broadcast: "Email", drop_auto: "Automatic · QR drop", drop_release: "Automatic · release" };
+  const kindLabel = { broadcast: "Email", drop_auto: "Automatic · QR drop", drop_release: "Automatic · it's out now", welcome: "Automatic · welcome" };
+  const AUTOS = {
+    welcome: ["Welcome email", "Goes to a new fan the first time they join through the website.", "{{first_name}} becomes the fan's name."],
+    release: ["“It's out now” email", "Goes to everyone who scanned a QR drop, at the moment you mark that drop as released.", "{{first_name}} becomes the fan's name, {{title}} the song, and {{link}} the released link. A “Listen now” button is added too."],
+    enquiry_reply: ["Booking enquiry confirmation", "Goes to a promoter straight after they send an enquiry, so they know it arrived.", "{{first_name}} becomes their first name and {{event_name}} their event."],
+  };
+  function editAutomation(a, reload) {
+    const [name, when, words] = AUTOS[a.key];
+    const on = h("input", { id: "auOn", type: "checkbox", checked: a.enabled });
+    const subject = h("input", { id: "auSubject", type: "text", maxlength: "200", value: a.subject });
+    const body = h("textarea", { id: "auBody", maxlength: "10000", style: "min-height:200px" }); body.value = a.body;
+    const out = h("div", { class: "note note--err", role: "status" });
+    const save = async () => {
+      try { await rpc("automation_save", { p_key: a.key, p_enabled: on.checked, p_subject: subject.value, p_body: body.value }); dlg.close(); toast(on.checked ? "Saved. This email is switched on." : "Saved. This email is switched off."); reload(); }
+      catch (e) { out.textContent = friendly(e); }
+    };
+    openDialog(h("h2", null, name), h("p", { class: "muted", style: "margin:-8px 0 16px" }, when),
+      field("Subject line", subject), field("Message", body, words + " The A.R.T details are added at the bottom automatically."),
+      h("label", { class: "check", for: "auOn" }, on, h("span", null, "Switched on. Untick to stop this email being sent.")), out,
+      h("div", { class: "form__actions", style: "margin-top:16px" }, h("button", { class: "btn btn--grad", type: "button", onclick: save }, "Save"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel")));
+  }
 
   async function emailView() {
-    const list = await rpc("campaigns_list");
+    const [list, autos] = await Promise.all([rpc("campaigns_list"), rpc("automations_list")]);
     const create = async () => { try { location.hash = "#mail/" + (await rpc("campaign_save", { p_id: null, p_subject: "", p_body: "" })); } catch (e) { toast(friendly(e), true); } };
     show(head("Email", me.manager && h("button", { class: "btn btn--ink btn--sm", onclick: create }, "New email")),
       list.length ? h("div", { class: "tablewrap" }, h("table", null,
@@ -635,7 +655,14 @@
             h("td", { class: "num" }, nf(c.sent)), h("td", { class: "num" }, pct(c.opened, c.sent)), h("td", { class: "num" }, pct(c.clicked, c.sent)), h("td", { class: "num" }, nf(c.failed)));
         }))))
         : h("div", { class: "panel empty" }, "No emails yet. Write one to tell the list about new music or a show."),
-      h("p", { class: "hint", style: "margin-top:14px" }, "Opened and clicked numbers come from the email service once it's connected. Opens are an estimate: some mail apps hide them."));
+      h("p", { class: "hint", style: "margin:14px 0 22px" }, "Opened and clicked numbers come from the email service once it's connected. Opens are an estimate: some mail apps hide them."),
+      h("section", { class: "panel" }, h("h2", null, "Automatic emails"),
+        h("p", { class: "muted", style: "margin:-6px 0 8px" }, "Emails the centre sends by itself. Each one only goes out while it's switched on." + (me.manager ? " Read the wording before you switch one on." : "")),
+        autos.map((a) => h("div", { class: "row" },
+          h("div", { class: "row__main" }, h("div", { class: "strong" }, AUTOS[a.key][0]), h("div", { class: "muted" }, AUTOS[a.key][1] + (a.sent ? ` ${nf(a.sent)} sent so far.` : ""))),
+          h("div", { class: "row__side" }, h("span", { class: "tag " + (a.enabled ? "tag--live" : "") }, a.enabled ? "on" : "off"),
+            me.manager && h("button", { class: "btn btn--soft btn--sm", "aria-label": "Edit the " + AUTOS[a.key][0], onclick: () => editAutomation(a, emailView) }, "Edit")))),
+        h("p", { class: "hint", style: "margin-top:10px" }, "The early-listen email for each QR drop is set on the drop itself.")));
   }
 
   async function mailView(id) {
