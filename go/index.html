@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A.R.T — Listen</title>
+  <meta name="description" content="Listen to A.R.T on your favourite music service.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#e8367d">
+  <meta property="og:title" content="A.R.T — Listen now">
+  <meta property="og:description" content="Three voices. One harmony. Choose where to listen.">
+  <meta property="og:image" content="https://artmusic.co.nz/assets/img/og-image.jpg">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <style>@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fonts/instrument-sans-latin.woff2') format('woff2')}</style>
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/fan.css">
+  <style>
+    .go__list { display: grid; gap: 10px; margin-top: 20px; }
+    .go__item {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      min-height: 58px; padding: 0 12px 0 20px; border-radius: 16px;
+      border: 1px solid var(--line2); background: #fff; font-weight: 600; font-size: 16px;
+      transition: border-color .15s ease, transform .15s ease;
+    }
+    .go__item:hover { border-color: var(--ink); transform: translateY(-1px); }
+    .go__play { height: 38px; padding: 0 16px; border-radius: 100px; background: var(--ink); color: #fff; font-size: 13.5px; display: inline-flex; align-items: center; }
+    .go__item:first-child .go__play { background: var(--grad); }
+  </style>
+</head>
+<body class="fan">
+  <a href="../"><img class="fan__logo" src="../assets/img/logo-dark.png" alt="A.R.T — home"></a>
+
+  <main class="fan__card" aria-live="polite">
+    <div id="s-loading" class="fan__body"><p>Loading…</p></div>
+
+    <div id="s-open" hidden>
+      <div id="art"></div>
+      <div class="fan__body">
+        <div class="label label--coral" id="subtitle"></div>
+        <h1 id="title"></h1>
+        <p>Choose where to listen.</p>
+        <div class="go__list" id="list"></div>
+      </div>
+    </div>
+
+    <!-- link not found, switched off, or backend not connected -->
+    <div id="s-closed" class="fan__body" hidden>
+      <div class="label label--coral">A.R.T</div>
+      <h1>Listen to A.R.T</h1>
+      <p>That link isn't available, but all our music is right here.</p>
+      <div class="fan__actions">
+        <a class="btn btn--grad" href="https://open.spotify.com/artist/6cJ05UAQ2Yab1UBcf5CrBU">Listen on Spotify</a>
+        <a class="btn btn--soft" href="../#music">See all releases</a>
+      </div>
+    </div>
+  </main>
+
+  <p class="fan__small"><a href="../">artmusic.co.nz</a> · <a href="../privacy.html">Privacy</a></p>
+
+  <script src="../js/centre-config.js"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var show = function (s) { ["loading", "open", "closed"].forEach(function (k) { $("s-" + k).hidden = k !== s; }); };
+    var NAMES = { spotify: "Spotify", apple: "Apple Music", youtube_music: "YouTube Music", youtube: "YouTube", amazon: "Amazon Music",
+      tidal: "TIDAL", deezer: "Deezer", soundcloud: "SoundCloud", bandcamp: "Bandcamp", tiktok: "TikTok" };
+    var q = new URLSearchParams(location.search);
+    // ?s=<link name> and, optionally, ?src=<where it was shared> (e.g. instagram, email)
+    var slug = (q.get("s") || "").trim().toLowerCase(), src = (q.get("src") || "").trim().toLowerCase().slice(0, 40) || null;
+    if (!ART_API.ready || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return show("closed");
+
+    ART_API.rpc("smart_link_open", { p_slug: slug, p_src: src }).then(function (rows) {
+      var d = rows && rows[0];
+      if (!d || !d.platforms || !d.platforms.length) return show("closed");
+      document.title = "A.R.T — " + d.title;
+      $("title").textContent = d.title;
+      $("subtitle").textContent = d.subtitle || "Out now";
+      var art = $("art"), img = ART_API.artwork(d.artwork_path);
+      if (img) { var im = new Image(); im.className = "fan__art"; im.alt = d.title + " artwork"; im.src = img; art.appendChild(im); }
+      else { art.className = "fan__art fan__art--none"; art.innerHTML = '<img src="../assets/img/logo-white.png" alt="">'; }
+
+      d.platforms.forEach(function (p) {
+        if (!/^https:\/\//i.test(p.url)) return;
+        var a = document.createElement("a");
+        a.className = "go__item"; a.href = p.url; a.rel = "noopener";
+        var name = document.createElement("span"); name.textContent = NAMES[p.key] || p.key;
+        var play = document.createElement("span"); play.className = "go__play"; play.textContent = "Play";
+        a.appendChild(name); a.appendChild(play);
+        // Count the choice without delaying the visitor: the request finishes in the background.
+        a.addEventListener("click", function () {
+          try {
+            var c = window.ART_CENTRE;
+            fetch(c.url + "/rest/v1/rpc/smart_link_click", {
+              method: "POST", keepalive: true,
+              headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key },
+              body: JSON.stringify({ p_slug: slug, p_platform: p.key, p_src: src }),
+            }).catch(function () {});
+          } catch (e) { /* never block the link */ }
+        });
+        $("list").appendChild(a);
+      });
+      show("open");
+    }).catch(function () { show("closed"); });
+  })();
+  </script>
+</body>
+</html>

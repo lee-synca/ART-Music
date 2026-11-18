@@ -121,9 +121,9 @@
     if (!me) return;
     if (dlg.open) dlg.close();
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
-    const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name;
+    const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name;
     document.querySelectorAll(".tab").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
-    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, team: teamView };
+    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
@@ -640,6 +640,113 @@
     await load();
   }
 
+  // ================================================================ SMART LINKS
+  // Keep in step with private.platform_keys() in the database and go/index.html.
+  const PLATFORMS = [["spotify", "Spotify"], ["apple", "Apple Music"], ["youtube_music", "YouTube Music"], ["youtube", "YouTube"], ["amazon", "Amazon Music"],
+    ["tidal", "TIDAL"], ["deezer", "Deezer"], ["soundcloud", "SoundCloud"], ["bandcamp", "Bandcamp"], ["tiktok", "TikTok"]];
+  const platformName = (k) => (PLATFORMS.find((p) => p[0] === k) || [k, k])[1];
+  const goUrl = (slug, src) => new URL("../../go/?s=" + slug + (src ? "&src=" + src : ""), location.href).href;
+
+  async function linksView() {
+    const links = await rpc("smart_links_list");
+    const create = () => {
+      const title = h("input", { id: "newLink", type: "text", maxlength: "120", placeholder: "Song or release title" });
+      const out = h("div", { class: "note note--err", role: "status" });
+      const go = async () => { try { const id = await rpc("smart_link_save", { p_id: null, p_title: title.value }); dlg.close(); location.hash = "#link/" + id; } catch (e) { out.textContent = friendly(e); } };
+      title.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      openDialog(h("h2", null, "New smart link"), field("What's it for?", title, "One link that shows every place to listen. Nothing is public until you switch it on."), out,
+        h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", type: "button", onclick: go }, "Create"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel")));
+      title.focus();
+    };
+    show(head("Smart links", me.manager && h("button", { class: "btn btn--ink btn--sm", onclick: create }, "New link")),
+      links.length ? h("div", { class: "dropcards" }, links.map((l) => h("a", { class: "dropcard", href: "#link/" + l.id },
+        h("span", { class: "tag " + (l.is_live ? "tag--live" : "") }, l.is_live ? "on" : "off"), h("h3", null, l.title),
+        h("div", { class: "muted" }, "/go/?s=" + l.slug),
+        h("div", { class: "dropcard__stats" },
+          h("div", null, h("b", null, nf(l.views)), "visits"), h("div", null, h("b", null, nf(l.clicks)), "clicks"),
+          h("div", null, h("b", null, pct(l.clicks, l.views)), "click rate"), h("div", null, h("b", null, nf(l.platform_count)), "services")))))
+        : h("div", { class: "panel empty" }, "No smart links yet. Make one per release and share it everywhere, so fans can pick their own music service."));
+  }
+
+  async function linkView(id) {
+    const data = await rpc("smart_link_get", { p_id: id });
+    if (!data) { show(h("a", { class: "back", href: "#links" }, "← All links"), h("div", { class: "panel" }, "That link no longer exists.")); return; }
+    const l = data.link, ro = !me.manager, reload = () => linkView(id);
+    const title = h("input", { id: "lTitle", type: "text", value: l.title, maxlength: "120", disabled: ro });
+    const subtitle = h("input", { id: "lSub", type: "text", value: l.subtitle || "", maxlength: "120", placeholder: "New single · out now", disabled: ro });
+    const slug = h("input", { id: "lSlug", type: "text", value: l.slug, maxlength: "80", disabled: ro });
+    let artwork = l.artwork_path;
+    const urls = {};
+    const current = Object.fromEntries((l.platforms || []).map((p) => [p.key, p.url]));
+    const rows = PLATFORMS.map(([k, name]) => {
+      urls[k] = h("input", { id: "pf-" + k, type: "url", value: current[k] || "", placeholder: "https://…", disabled: ro, inputmode: "url" });
+      return field(name, urls[k]);
+    });
+    // saved order: platforms already on the link keep their order, new ones follow the list above
+    const collect = () => {
+      const order = (l.platforms || []).map((p) => p.key).concat(PLATFORMS.map((p) => p[0]).filter((k) => !(k in current)));
+      return order.map((k) => ({ key: k, url: urls[k].value.trim() })).filter((p) => p.url);
+    };
+    const save = async (quiet) => {
+      await rpc("smart_link_save", { p_id: id, p_title: title.value, p_slug: slug.value, p_subtitle: subtitle.value, p_artwork_path: artwork, p_platforms: collect() });
+      if (!quiet) toast("Saved");
+    };
+    const trySave = async () => { try { await save(); reload(); } catch (e) { toast(friendly(e), true); } };
+    const setLive = async (on) => { try { await save(true); await rpc("smart_link_set_status", { p_id: id, p_live: on }); toast(on ? "Link is on" : "Link is off"); reload(); } catch (e) { toast(friendly(e), true); } };
+
+    const url = goUrl(l.slug), canvas = h("canvas", { role: "img", "aria-label": "QR code for this link" });
+    drawQr(canvas, url, 264);
+    const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast("Link copied"); } catch (_) { toast("Couldn't copy. Select the link instead.", true); } };
+    const art = h("input", { id: "lArt", type: "file", accept: "image/*", disabled: ro });
+    const artStat = h("div", { class: "hint" }, artwork ? "Uploaded ✓" : "Square image, usually the cover art.");
+    art.addEventListener("change", async () => {
+      if (!art.files[0]) return; artStat.textContent = "Uploading…";
+      try { artwork = await upload("artwork", "links/" + id, art.files[0]); await save(true); toast("Artwork uploaded"); reload(); } catch (e) { artStat.textContent = "Upload failed. Try again."; }
+    });
+    const maxClicks = Math.max(1, ...data.by_platform.map((p) => p.clicks));
+
+    show(h("a", { class: "back", href: "#links" }, "← All links"), head(l.title),
+      h("section", { class: "panel" }, h("div", { class: "statusbar" },
+        h("div", null, h("span", { class: "tag " + (l.is_live ? "tag--live" : "") }, l.is_live ? "on" : "off"),
+          h("p", { class: "muted", style: "margin-top:8px" }, l.is_live ? "Anyone with the link can use it." : "Switched off. Visitors see a general “listen to A.R.T” page instead.")),
+        !ro && h("div", { class: "form__actions" }, l.is_live
+          ? h("button", { class: "btn btn--soft", onclick: () => setLive(false) }, "Switch off")
+          : h("button", { class: "btn btn--grad", onclick: () => setLive(true) }, "Switch on")))),
+      h("div", { class: "tiles" }, tile(data.views, "Visits"), tile(data.clicks, "Clicks through"),
+        h("div", { class: "tile" }, h("div", { class: "tile__num" }, pct(data.clicks, data.views)), h("div", { class: "tile__cap" }, "Click rate")), tile((l.platforms || []).length, "Services")),
+      h("section", { class: "panel" }, h("h2", null, "Share it"),
+        h("div", { class: "qr" }, canvas, h("div", null,
+          h("div", { class: "qr__link" }, url),
+          h("div", { class: "qr__actions" },
+            h("button", { class: "btn btn--ink btn--sm", onclick: () => copy(url) }, "Copy link"),
+            h("a", { class: "btn btn--soft btn--sm", href: url, target: "_blank", rel: "noopener" }, "Preview"),
+            h("button", { class: "btn btn--soft btn--sm", onclick: () => { const big = document.createElement("canvas"); drawQr(big, url, 1200); big.toBlob((b) => download(b, `art-link-${l.slug}.png`)); } }, "Download QR")),
+          h("p", { class: "hint", style: "margin-top:12px" }, "To see where visitors come from, share a tagged copy in each place:"),
+          h("div", { class: "qr__actions", style: "margin-top:8px" }, ["instagram", "tiktok", "facebook", "email"].map((s) =>
+            h("button", { class: "btn btn--soft btn--sm", onclick: () => copy(goUrl(l.slug, s)) }, "Copy for " + s[0].toUpperCase() + s.slice(1))))))),
+      (data.by_platform.length || data.by_source.length) ? h("section", { class: "panel" }, h("h2", null, "Where fans choose to listen"),
+        data.by_platform.length ? h("div", { class: "themes" }, data.by_platform.map((p) => h("div", { class: "theme" },
+          h("div", { class: "theme__name" }, platformName(p.platform)),
+          h("div", { class: "theme__bar", "aria-hidden": "true" }, h("span", { style: `width:${Math.max(4, Math.round((p.clicks / maxClicks) * 100))}%` })),
+          h("div", { class: "theme__num" }, h("b", null, nf(p.clicks)), p.clicks === 1 ? " click" : " clicks"))))
+          : h("p", { class: "muted" }, "No clicks yet."),
+        data.by_source.length ? h("div", { style: "margin-top:18px" }, h("div", { class: "label2" }, "Where visitors came from"),
+          data.by_source.map((s) => h("div", { class: "row" }, h("div", { class: "row__main strong" }, s.src === "direct" ? "Untagged link" : s.src[0].toUpperCase() + s.src.slice(1)),
+            h("div", { class: "row__side muted" }, `${nf(s.views)} ${s.views === 1 ? "visit" : "visits"} · ${nf(s.clicks)} ${s.clicks === 1 ? "click" : "clicks"}`)))) : null) : null,
+      h("section", { class: "panel" }, h("h2", null, "The page"),
+        h("div", { class: "grid2" }, field("Title", title), field("Line above the title", subtitle)),
+        field("Link name", slug, "The end of the address. Changing it breaks copies of the link you've already shared."),
+        h("div", { class: "field" }, h("label", { for: "lArt" }, "Artwork"), h("div", { class: "filebox" },
+          artwork ? h("img", { src: window.ART_API.artwork(artwork), alt: "" }) : h("div", { class: "ph" }), h("div", null, art, artStat)))),
+      h("section", { class: "panel" }, h("h2", null, "Where to listen"),
+        h("p", { class: "muted", style: "margin:-6px 0 14px" }, "Paste the release's link on each service. Leave any you don't use blank. Spotify is shown first."),
+        h("div", { class: "grid2" }, rows),
+        !ro && h("div", { class: "form__actions" },
+          h("button", { class: "btn btn--grad", onclick: trySave }, "Save changes"),
+          h("button", { class: "btn btn--danger btn--sm", style: "margin-left:auto", onclick: () => confirmBox("Delete this link?", "Every copy of the link you've shared will stop working, and its visit history will be lost.", "Delete link",
+            async () => { try { await rpc("smart_link_delete", { p_id: id }); toast("Deleted"); location.hash = "#links"; } catch (e) { toast(friendly(e), true); } }) }, "Delete link"))));
+  }
+
   // ================================================================ TEAM
   async function teamView() {
     const d = await rpc("team_list");
@@ -652,8 +759,27 @@
       try { await rpc("invite_add", { p_email: email.value, p_name: name.value, p_role: role.value }); toast("Invited. Tell them to log in here with that email."); teamView(); }
       catch (e) { toast(friendly(e), true); }
     };
+    // Managers can change anyone's role or remove them. The database refuses to leave the team without a manager.
+    const controls = (m) => {
+      if (!me.manager) return null;
+      const sel = h("select", { class: "select--sm", "aria-label": "Role for " + (m.display_name || m.email) },
+        h("option", { value: "artist" }, "Artist"), h("option", { value: "manager" }, "Manager"));
+      sel.value = m.role;
+      sel.addEventListener("change", async () => {
+        try { await rpc("member_set_role", { p_user_id: m.user_id, p_role: sel.value }); toast("Role updated"); if (m.user_id === me.user_id) location.reload(); else teamView(); }
+        catch (e) { sel.value = m.role; toast(friendly(e), true); }
+      });
+      const remove = h("button", { class: "btn btn--danger btn--sm", "aria-label": "Remove " + (m.display_name || m.email),
+        onclick: () => confirmBox(`Remove ${m.display_name || m.email}?`, "They'll lose access straight away. You can invite them again later.", "Remove",
+          async () => { try { await rpc("member_remove", { p_user_id: m.user_id }); toast("Removed"); if (m.user_id === me.user_id) location.reload(); else teamView(); } catch (e) { toast(friendly(e), true); } }) }, "Remove");
+      return [sel, remove];
+    };
+    const member = (m) => h("div", { class: "row" },
+      h("div", { class: "row__main" }, h("div", { class: "strong" }, (m.display_name || m.email) + (m.user_id === me.user_id ? " (you)" : "")), h("div", { class: "muted" }, m.display_name ? m.email : "")),
+      h("div", { class: "row__side" }, me.manager ? controls(m) : h("span", { class: "tag" + (m.role === "manager" ? " tag--manager" : "") }, m.role)));
     show(head("Team"),
-      h("section", { class: "panel" }, h("h2", null, "Who has access"), d.members.map((m) => person(m, m.display_name ? m.email : ""))),
+      h("section", { class: "panel" }, h("h2", null, "Who has access"), d.members.map(member),
+        h("p", { class: "hint", style: "margin-top:10px" }, "Managers can change everything, send email and manage the team. Artists can see everything but not change it.")),
       me.manager && h("section", { class: "panel" }, h("h2", null, "Invites"),
         h("p", { class: "muted", style: "margin:-6px 0 8px" }, "Invited people log in with their email. Nobody else can get in."),
         d.invites.length ? d.invites.map((i) => person(i, (i.display_name ? i.email + " · " : "") + "hasn't logged in yet",
