@@ -73,6 +73,8 @@
     $("#whoRole").textContent = me.manager ? "Manager" : "Artist";
     // artists see confirmed shows, not the booking pipeline, so the menu says so
     $('.nav__item[data-tab="bookings"] .nav__label').textContent = me.manager ? "Bookings" : "Shows";
+    // contacts (names, emails, phone numbers) are for managers only
+    $('.nav__item[data-tab="contacts"]').classList.toggle("hide", !me.manager);
     refreshBadges();
     screen("app");
     if (/access_token|code=/.test(location.hash + location.search)) history.replaceState(null, "", location.pathname);
@@ -175,13 +177,13 @@
 
   // ---------- search (top bar)
   const sInput = $("#searchInput"), sBox = $("#searchResults");
-  const KIND = { fan: "Fan", booking: "Booking", release: "Release", drop: "QR drop", link: "Smart link", mail: "Email" };
+  const KIND = { fan: "Fan", booking: "Booking", contact: "Contact", release: "Release", drop: "QR drop", link: "Smart link", mail: "Email" };
   let sTimer, sRun = 0, sActive = -1;
   const sOptions = () => [...sBox.querySelectorAll(".pop__item")];
   function sClose() { sBox.hidden = true; sInput.setAttribute("aria-expanded", "false"); sInput.removeAttribute("aria-activedescendant"); sActive = -1; }
   function sGo(r) {
     sInput.value = ""; sClose(); sInput.blur();
-    location.hash = "#" + { fan: "fan", booking: "booking", release: "release", drop: "drop", link: "link", mail: "mail" }[r.kind] + "/" + r.id;
+    location.hash = "#" + { fan: "fan", booking: "booking", contact: "contact", release: "release", drop: "drop", link: "link", mail: "mail" }[r.kind] + "/" + r.id;
   }
   function sMark(i) {
     const opts = sOptions(); if (!opts.length) return;
@@ -223,14 +225,14 @@
     if (!me) return;
     if (dlg.open) dlg.close();
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
-    const tab = name === "fan" ? "fans" : name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name === "booking" ? "bookings" : name;
+    const tab = name === "fan" ? "fans" : name === "contact" ? "contacts" : name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name === "booking" ? "bookings" : name;
     document.querySelectorAll(".nav__item").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
     const current = $('.nav__item[aria-current="page"] .nav__label');
     $("#mobileTitle").textContent = current ? current.textContent : "Home";
     closeMenu();
     closePops();
     refreshBadges();
-    const pages = { home: homeView, fans: fansView, fan: fanView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, press: pressView, stats: statsView, team: teamView };
+    const pages = { home: homeView, fans: fansView, fan: fanView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, contacts: contactsView, contact: contactView, press: pressView, stats: statsView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).then(() => {
@@ -905,6 +907,7 @@
     const note = h("textarea", { id: "bkNote", style: "min-height:70px", placeholder: "Add a note: a call, what was agreed, what's next…", "aria-label": "New note" });
     const addNote = async () => { try { await rpc("booking_note_add", { p_id: id, p_body: note.value }); toast("Note added"); reload(); } catch (e) { toast(friendly(e), true); } };
     const subject = encodeURIComponent("Re: " + b.event_name + " — A.R.T booking");
+    const toContacts = async () => { try { await save(true); const cid = await rpc("contact_from_booking", { p_booking_id: id }); toast("Saved to contacts"); location.hash = "#contact/" + cid; } catch (e) { toast(friendly(e), true); } };
 
     show(h("a", { class: "back", href: "#bookings" }, "← All bookings"), head(b.event_name),
       h("section", { class: "panel" }, h("div", { class: "statusbar" },
@@ -922,7 +925,10 @@
             h("div", { class: "grid2" }, field("Date", f.event_date), field("About the date", f.date_notes), field("Venue", f.venue), field("Town or city", f.city), field("Type", f.event_type), field("Audience", f.audience)),
             field("Their message", f.message)),
           h("section", { class: "panel" }, h("h2", null, "Contact"),
-            h("div", { class: "grid2" }, field("Name", f.contact_name), field("Organisation", f.organisation), field("Email", f.contact_email), field("Phone", f.contact_phone)))),
+            h("div", { class: "grid2" }, field("Name", f.contact_name), field("Organisation", f.organisation), field("Email", f.contact_email), field("Phone", f.contact_phone)),
+            data.contact ? h("p", { class: "muted" }, "In your contacts as ", h("a", { href: "#contact/" + data.contact.id }, data.contact.name), ". Their page shows every booking and note.")
+              : h("div", { class: "form__actions" }, h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: toContacts }, "Save to contacts"),
+                  h("span", { class: "hint", style: "margin:0" }, "Keeps this person in your address book and links this booking to them.")))),
         h("div", null,
           h("section", { class: "panel" }, h("h2", null, "The deal"),
             field("Their budget", f.budget, "As they wrote it."), field("Agreed fee (NZ$)", f.fee, "Only managers can see this."), field("Set time", f.set_time, "Artists see this once the show is confirmed.")),
@@ -932,6 +938,88 @@
       h("div", { class: "sendbar" }, h("button", { class: "btn btn--grad", onclick: trySave }, "Save changes"),
         h("button", { class: "btn btn--danger btn--sm", style: "margin-left:auto", onclick: () => confirmBox("Delete this booking?", "The enquiry, its notes and history will be removed for good. To keep a record, use Decline instead.", "Delete for good",
           async () => { try { await rpc("booking_delete", { p_id: id }); toast("Deleted"); location.hash = "#bookings"; } catch (e) { toast(friendly(e), true); } }) }, "Delete")));
+  }
+
+  // ================================================================ CONTACTS (managers only)
+  const CONTACT_KINDS = [["promoter", "Promoter"], ["press", "Press"], ["radio", "Radio"], ["venue", "Venue"], ["label", "Label or distributor"], ["other", "Other"]];
+  const contactKind = (k) => (CONTACT_KINDS.find((x) => x[0] === k) || ["", "Other"])[1];
+  const contactState = { search: "", kind: "" };
+  const managersOnly = (title) => show(head(title), h("div", { class: "panel" }, "Contacts are kept by the manager."));
+
+  async function contactsView() {
+    if (!me.manager) { managersOnly("Contacts"); return; }
+    const search = h("input", { id: "ctSearch", type: "search", placeholder: "Search name, organisation, email or town", value: contactState.search, "aria-label": "Search contacts" });
+    const kind = h("select", { id: "ctKind", "aria-label": "Filter by kind" }, h("option", { value: "" }, "Every kind"), CONTACT_KINDS.map(([v, t]) => h("option", { value: v }, t)));
+    kind.value = contactState.kind;
+    const list = h("div");
+    async function load() {
+      const rows = await rpc("contacts_list", { p_search: contactState.search, p_kind: contactState.kind || null });
+      list.textContent = "";
+      if (!rows.length) { list.append(h("div", { class: "panel empty" }, contactState.search || contactState.kind ? "Nobody matches that search." : "No contacts yet. Add the promoters, press, radio and venue people you deal with, or save one straight from a booking.")); return; }
+      list.append(h("div", { class: "tablewrap" }, h("table", null,
+        h("thead", null, h("tr", null, ["Name", "Organisation", "Kind", "Town", "Email"].map((t) => h("th", null, t)), h("th", { class: "num" }, "Bookings"))),
+        h("tbody", null, rows.map((c) => h("tr", { class: "click", onclick: (e) => { if (!e.target.closest("a")) location.hash = "#contact/" + c.id; } },
+          h("td", { class: "strong" }, h("a", { class: "plainlink", href: "#contact/" + c.id }, c.name)), h("td", null, c.organisation || ""),
+          h("td", null, h("span", { class: "tag" }, contactKind(c.kind))), h("td", null, c.city || ""), h("td", null, c.email || ""), h("td", { class: "num" }, nf(c.bookings))))))));
+    }
+    let timer;
+    search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { contactState.search = search.value; load(); }, 250); });
+    kind.addEventListener("change", () => { contactState.kind = kind.value; load(); });
+    const create = () => {
+      const name = h("input", { id: "ncName", type: "text", maxlength: "120" }), org = h("input", { id: "ncOrg", type: "text", maxlength: "160" });
+      const k = h("select", { id: "ncKind" }, CONTACT_KINDS.map(([v, t]) => h("option", { value: v }, t)));
+      const out = h("div", { class: "note note--err", role: "status" });
+      const go = async () => { try { const id = await rpc("contact_save", { p_id: null, p_fields: { name: name.value, organisation: org.value, kind: k.value } }); dlg.close(); location.hash = "#contact/" + id; } catch (e) { out.textContent = friendly(e); } };
+      openDialog(h("h2", null, "Add a contact"), field("Name", name), field("Organisation", org, "Their company, publication, station or venue."), field("Kind", k), out,
+        h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", type: "button", onclick: go }, "Add"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel")));
+      name.focus();
+    };
+    show(head("Contacts", h("button", { class: "btn btn--ink btn--sm", onclick: create }, "Add a contact")),
+      h("div", { class: "toolbar" }, search, kind), list,
+      h("p", { class: "hint", style: "margin-top:14px" }, "Only managers can see contacts. Fans are kept separately, in Fans."));
+    await load();
+  }
+
+  async function contactView(id) {
+    if (!me.manager) { managersOnly("Contacts"); return; }
+    const data = await rpc("contact_get", { p_id: id });
+    if (!data) { show(h("a", { class: "back", href: "#contacts" }, "← All contacts"), h("div", { class: "panel" }, "That contact no longer exists.")); return; }
+    const c = data.contact, reload = () => contactView(id);
+    const inp = (k, type, extra) => h("input", { id: "ct-" + k, type: type || "text", value: c[k] == null ? "" : c[k], ...(extra || {}) });
+    const f = { name: inp("name"), organisation: inp("organisation"), job_title: inp("job_title", "text", { placeholder: "e.g. Music editor, Booker" }), email: inp("email", "email"),
+      phone: inp("phone", "tel"), city: inp("city"), website: inp("website", "url", { placeholder: "https://…" }),
+      kind: h("select", { id: "ct-kind" }, CONTACT_KINDS.map(([v, t]) => h("option", { value: v }, t))) };
+    f.kind.value = c.kind;
+    const save = async () => { try { await rpc("contact_save", { p_id: id, p_fields: Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])) }); toast("Saved"); reload(); } catch (e) { toast(friendly(e), true); } };
+    const note = h("textarea", { id: "ctNote", style: "min-height:70px", placeholder: "Add a note: a call, what you sent them, what they said…", "aria-label": "New note" });
+    const addNote = async () => { try { await rpc("contact_note_add", { p_id: id, p_body: note.value }); toast("Note added"); reload(); } catch (e) { toast(friendly(e), true); } };
+    const stageTag = (s) => h("span", { class: "tag tag--" + (s === "confirmed" ? "live" : s === "played" ? "released" : s === "declined" ? "archived" : "") }, s);
+
+    show(h("a", { class: "back", href: "#contacts" }, "← All contacts"), head(c.name),
+      h("section", { class: "panel" }, h("div", { class: "statusbar" },
+        h("div", null, h("span", { class: "tag" }, contactKind(c.kind)),
+          h("p", { class: "muted", style: "margin-top:8px" }, [c.job_title, c.organisation, c.city].filter(Boolean).join(" · ") || "Added " + fmtDate(c.created_at))),
+        h("div", { class: "form__actions" },
+          c.email && h("a", { class: "btn btn--soft", href: "mailto:" + c.email }, "Email"),
+          c.phone && h("a", { class: "btn btn--soft", href: "tel:" + c.phone.replace(/[^\d+]/g, "") }, "Call")))),
+      h("div", { class: "compose" },
+        h("div", null,
+          h("section", { class: "panel" }, h("h2", null, "Details"),
+            h("div", { class: "grid2" }, field("Name", f.name), field("Kind", f.kind), field("Organisation", f.organisation), field("Role", f.job_title),
+              field("Email", f.email), field("Phone", f.phone), field("Town or city", f.city), field("Website", f.website)),
+            h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", type: "button", onclick: save }, "Save changes"),
+              h("button", { class: "btn btn--danger btn--sm", type: "button", style: "margin-left:auto", onclick: () => confirmBox("Delete this contact?", "Their details and notes will be removed for good. Their bookings stay in Bookings.", "Delete for good",
+                async () => { try { await rpc("contact_delete", { p_id: id }); toast("Deleted"); location.hash = "#contacts"; } catch (e) { toast(friendly(e), true); } }) }, "Delete"))),
+          h("section", { class: "panel" }, h("h2", null, "Bookings"),
+            data.bookings.length ? data.bookings.map((b) => h("div", { class: "row" },
+              h("div", { class: "row__main" }, h("a", { href: "#booking/" + b.id }, b.event_name), h("div", { class: "muted" }, [b.event_date ? fmtDay(b.event_date) : "No date yet", b.city].filter(Boolean).join(" · "))),
+              h("div", { class: "row__side" }, stageTag(b.status))))
+              : h("p", { class: "muted" }, "No bookings linked yet. Open a booking and use “Save to contacts” to link it here."))),
+        h("div", null,
+          h("section", { class: "panel" }, h("h2", null, "Notes"), note,
+            h("div", { class: "form__actions", style: "margin:10px 0 6px" }, h("button", { class: "btn btn--ink btn--sm", type: "button", onclick: addNote }, "Add note")),
+            data.notes.length ? data.notes.map((n) => h("div", { class: "row" }, h("div", { class: "row__main" }, h("div", { style: "white-space:pre-wrap" }, n.body), h("div", { class: "muted" }, n.author + " · " + fmtDate(n.created_at)))))
+              : h("p", { class: "muted" }, "No notes yet. Notes build into a history of your dealings with this person.")))));
   }
 
   // ================================================================ STATS
