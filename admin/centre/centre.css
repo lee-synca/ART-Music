@@ -124,6 +124,14 @@ tr.click:hover td{background:#fbf8f5}
 .banner{background:rgba(154,91,0,.1);border:1px solid rgba(154,91,0,.3);color:#5e3800;border-radius:14px;padding:12px 16px;font-size:14px;margin-bottom:16px}
 .toolbar--3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .label2{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:2px}
+.themes{display:grid;gap:12px}
+.theme{display:grid;grid-template-columns:150px 1fr auto;gap:14px;align-items:center;font-size:14.5px}
+.theme__name{font-weight:600}
+.theme__bar{height:10px;background:rgba(23,18,26,.07);border-radius:100px;overflow:hidden}
+.theme__bar span{display:block;height:100%;border-radius:100px;background:var(--magenta)}
+.theme__num{color:var(--ink2);font-size:13.5px;white-space:nowrap}
+.theme__num b{color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.theme{grid-template-columns:1fr;gap:4px}.theme__num{white-space:normal}}
 .reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .reel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
 .reel__top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}

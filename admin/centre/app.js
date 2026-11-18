@@ -535,6 +535,9 @@
 
   // ================================================================ REEL RADAR
   const radarState = { account: "", days: 90, sort: "breakout" };
+  // Keep in step with ControlCentre/supabase/functions/_shared/themes.js
+  const THEME_LABELS = { live: "Live performance", studio: "Studio", bts: "Behind the scenes", singing: "Singing clip", release: "New music",
+    story: "Personal story", humour: "Humour", fans: "Fans & community", promo: "Merch & tickets", other: "Unclear" };
   const short = (n) => n == null ? "hidden" : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + "K" : String(n);
   const DAYS = ["", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
   const times = (m) => (m == null ? "" : Number(m).toFixed(1).replace(/\.0$/, "") + "×");
@@ -571,8 +574,24 @@
 
     async function load() {
       const args = { p_account_id: radarState.account || null, p_days: Number(radarState.days) };
-      const [reels, pat] = await Promise.all([rpc("radar_reels", { ...args, p_sort: radarState.sort, p_limit: 30 }), rpc("radar_patterns", args)]);
+      const [reels, pat, th] = await Promise.all([rpc("radar_reels", { ...args, p_sort: radarState.sort, p_limit: 30 }), rpc("radar_patterns", args), rpc("radar_theme_stats", args)]);
       patterns.textContent = ""; results.textContent = "";
+      if (reels.length && (th.themes.length || th.waiting)) {
+        // "Unclear" reels are counted but not ranked: they say nothing about what works.
+        const ranked = th.themes.filter((t) => t.theme !== "other"), unclear = th.themes.find((t) => t.theme === "other");
+        const top = Math.max(1, ...ranked.map((t) => Number(t.typical_multiple)));
+        patterns.append(h("section", { class: "panel" }, h("h2", null, "Which kinds of reel do best"),
+          ranked.length ? h("div", { class: "themes" }, ranked.map((t) => h("div", { class: "theme" },
+            h("div", { class: "theme__name" }, THEME_LABELS[t.theme] || t.theme),
+            h("div", { class: "theme__bar", "aria-hidden": "true" }, h("span", { style: `width:${Math.max(4, Math.round((t.typical_multiple / top) * 100))}%` })),
+            h("div", { class: "theme__num" }, h("b", null, times(t.typical_multiple)), ` · ${nf(t.reels)} ${t.reels === 1 ? "reel" : "reels"}` + (t.breakouts ? ` · ${nf(t.breakouts)} ${t.breakouts === 1 ? "breakout" : "breakouts"}` : "")))))
+            : h("p", { class: "muted" }, "No reels have been given a theme yet."),
+          h("p", { class: "hint", style: "margin-top:12px" },
+            "The number is how a typical reel of that kind does against the account's usual views (1× is normal). Themes are chosen by AI from the caption only; it can't see the video. "
+            + (unclear ? `${nf(unclear.reels)} ${unclear.reels === 1 ? "reel was" : "reels were"} too vague to label. ` : "")
+            + (th.waiting ? `${nf(th.waiting)} more ${th.waiting === 1 ? "is" : "are"} waiting to be labelled. ` : "")
+            + "Treat a theme with only a few reels as a hint, not a finding.")));
+      }
       if (!reels.length) { results.append(h("div", { class: "panel empty" }, accounts.length ? "No reels in this period yet. Press “Check now” to fetch them." : "Add an artist to the watchlist to get started.")); return; }
       patterns.append(h("section", { class: "panel" }, h("h2", null, "What the better reels have in common"),
         pat.reels < 8 ? h("p", { class: "muted" }, "Not enough reels yet to see patterns. They'll appear after a few more are tracked.")
@@ -583,6 +602,7 @@
           h("span", { class: "strong" }, "@" + r.username), h("span", { class: "muted" }, fmtDate(r.posted_at)),
           r.multiple != null && h("span", { class: "tag " + (r.multiple >= 2 ? "tag--live" : r.multiple >= 1 ? "tag--released" : "") }, times(r.multiple) + " usual")),
         h("p", { class: "reel__cap" }, r.caption || "(no caption)"),
+        r.theme && r.theme !== "other" && h("div", null, h("span", { class: "tag" }, THEME_LABELS[r.theme] || r.theme)),
         h("div", { class: "reel__stats" },
           h("div", null, h("b", null, short(r.views)), "views"), h("div", null, h("b", null, short(r.likes)), "likes"), h("div", null, h("b", null, short(r.comments)), "comments"),
           r.permalink && h("a", { class: "btn btn--soft btn--sm", href: r.permalink, target: "_blank", rel: "noopener", "aria-label": `Open @${r.username}'s reel from ${fmtDate(r.posted_at)} on Instagram` }, "Open reel"))))));
