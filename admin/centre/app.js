@@ -253,19 +253,349 @@
     closePops();
     refreshBadges();
     const pages = { home: homeView, fans: fansView, fan: fanView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, calendar: calendarView, contacts: contactsView, contact: contactView, press: pressView, stats: statsView, team: teamView };
+    routeName = pages[name] ? name : "home"; routeArg = arg || "";
     view.textContent = "";
-    view.append(h("p", { class: "muted" }, "Loading…"));
+    view.append(h("div", { class: "page" }, h("p", { class: "muted" }, "Loading…")));
     (pages[name] || homeView)(arg).then(() => {
       if (arg !== "new" || name !== tab) return;
       history.replaceState(null, "", "#" + name);
       const add = view.querySelector(".head__actions button.btn--ink");
       if (add && me.manager) add.click();
-    }).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
+    }).catch((e) => { view.textContent = ""; view.append(h("div", { class: "page" }, h("div", { class: "panel" }, h("p", null, friendly(e))))); });
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
-  const show = (...kids) => { view.textContent = ""; view.append(...kids.flat(Infinity).filter((k) => k != null && k !== false)); };
-  const head = (title, ...actions) => h("div", { class: "head" }, h("h1", null, title), h("div", { class: "head__actions" }, ...actions));
+  // ================================================================ PAGE FRAME
+  // Every screen is drawn inside the same frame, like a CRM:
+  //   a header band (where you are, what this screen is for, its main buttons, key numbers)
+  //   then the screen itself, with an optional context column down the right.
+  // Screens just call head(...) and show(...) as before; the frame is added around them,
+  // so a screen that redraws itself keeps its band, numbers and context column.
+  let routeName = "home", routeArg = "";
+  const MODULES = {
+    home:      { title: "Home" },
+    calendar:  { title: "Calendar", sub: "Release days, release tasks and confirmed shows in one place." },
+    releases:  { title: "Releases", sub: "Plan each drop with a dated checklist, so nothing is left to the night before." },
+    bookings:  { title: "Bookings", sub: "Every enquiry from first message to show day, with fees and notes in one place.", artistTitle: "Shows", artistSub: "The shows that are locked in, with dates, venues and set times." },
+    contacts:  { title: "Contacts", sub: "The promoters, press, radio and venue people you deal with, and your history with each." },
+    press:     { title: "Press kit", sub: "The public press page, plus riders shared privately with the promoters you choose." },
+    fans:      { title: "Fans", sub: "Everyone on the list: how they joined, where they are and what they've listened to." },
+    drops:     { title: "QR drops", sub: "Give fans an early listen in exchange for their email, and see which poster or show brought them in." },
+    email:     { title: "Email", sub: "Write to the whole list or one audience, and see how each email landed." },
+    links:     { title: "Smart links", sub: "One link per release that sends each fan to their own music service, and counts the clicks." },
+    stats:     { title: "Stats", sub: "How the list is growing, the public numbers, and where the fans are." },
+    radar:     { title: "Reel Radar", sub: "Which reels are breaking out for the artists you watch, and what they have in common." },
+    site:      { title: "Website", sub: "The events and news on artmusic.co.nz. Changes go live about a minute after you publish." },
+    team:      { title: "Team", sub: "Who can get in, what they can do, and the reminders the centre sends." },
+  };
+  const PARENT = { fan: "fans", contact: "contacts", drop: "drops", mail: "email", link: "links", release: "releases", booking: "bookings" };
+  const moduleOf = (name) => PARENT[name] || (MODULES[name] ? name : "home");
+  const moduleInfo = (key) => { const m = MODULES[key] || MODULES.home; return me && !me.manager && m.artistTitle ? { title: m.artistTitle, sub: m.artistSub } : m; };
+  const groupOf = (key) => { const item = $('.nav__item[data-tab="' + key + '"]'); let el = item && item.previousElementSibling; while (el && !el.classList.contains("side__group")) el = el.previousElementSibling; return el ? el.textContent : ""; };
+
+  // The header band. On a module's own screen it shows the module's name and purpose;
+  // on a record inside it (one fan, one booking) it shows the record's name and a way back.
+  function head(title, ...actions) {
+    const key = moduleOf(routeName), info = moduleInfo(key), inside = !!PARENT[routeName], group = groupOf(key);
+    const crumb = h("nav", { class: "ph__crumb", "aria-label": "You are here" },
+      group && h("span", null, group), group && h("span", { class: "ph__sep", "aria-hidden": "true" }, "/"),
+      inside ? [h("a", { href: "#" + key }, info.title), h("span", { class: "ph__sep", "aria-hidden": "true" }, "/"), h("span", { "aria-current": "page" }, title)]
+             : h("span", { "aria-current": "page" }, info.title));
+    return h("header", { class: "ph" }, h("div", { class: "ph__in" },
+      key === "home" && !inside ? null : crumb,
+      h("div", { class: "ph__row" },
+        h("div", { class: "ph__text" }, h("h1", null, title), !inside && (key === "home" || info.sub) ? h("p", { class: "ph__sub" }, key === "home"
+          ? new Date().toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "long" }) + " · " + (me.manager ? "You're a manager, so you can change everything." : "You're on the team: you can see everything and tick off your tasks.")
+          : info.sub) : null),
+        h("div", { class: "head__actions ph__actions" }, ...actions))));
+  }
+
+  // One key number in the band.  { label, value, sub, tone: "good"|"bad", href, progress: 0..1, spark: [numbers] }
+  function kpi(k) {
+    const body = [h("div", { class: "kpi__label" }, k.label), h("div", { class: "kpi__value" + (String(k.value).length > 11 ? " kpi__value--long" : ""), title: String(k.value).length > 11 ? String(k.value) : null }, k.value),
+      k.progress != null ? h("div", { class: "kpi__bar", "aria-hidden": "true" }, h("span", { style: `width:${Math.round(Math.max(0, Math.min(1, k.progress)) * 100)}%` })) : null,
+      k.sub ? h("div", { class: "kpi__sub" + (k.tone ? " kpi__sub--" + k.tone : "") }, k.sub) : null];
+    return k.href ? h("a", { class: "kpi kpi--link", href: k.href }, body) : h("div", { class: "kpi" }, body);
+  }
+  const kpiStrip = (list) => h("div", { class: "kpis", role: "group", "aria-label": "Key numbers" }, list.filter(Boolean).map(kpi));
+  const railCard = (title, ...kids) => h("section", { class: "panel rail__card" }, h("h2", null, title), ...kids);
+  const steps = (list) => h("ol", { class: "steps" }, list.map(([t, d]) => h("li", null, h("b", null, t), d ? h("span", null, d) : null)));
+  const miniBars = (rows, href) => { const top = Math.max(1, ...rows.map((r) => r.value)); return h("div", { class: "minibars" }, rows.map((r) => h(href ? "a" : "div", { class: "minibar", href: href || null },
+    h("span", { class: "minibar__label" }, r.label), h("span", { class: "minibar__track", "aria-hidden": "true" }, h("span", { style: `width:${Math.max(4, Math.round((r.value / top) * 100))}%` })), h("b", null, r.text || nf(r.value))))); };
+  const tips = (list) => h("ul", { class: "tips" }, list.map((t) => h("li", null, t)));
+
+  // Read-only lookups are often asked for twice in a moment (once by the screen, once by
+  // its frame). Remember each answer briefly so the second ask costs nothing.
+  const recent = new Map();
+  function peek(name, args) {
+    const k = name + JSON.stringify(args || {}), hit = recent.get(k);
+    if (hit && Date.now() - hit.at < 2500) return hit.p;
+    const p = rpc(name, args); recent.set(k, { at: Date.now(), p }); p.catch(() => recent.delete(k));
+    return p;
+  }
+  const sum = (rows, f) => rows.reduce((s, r) => s + (Number(f(r)) || 0), 0);
+  const plural = (n, one, many) => `${nf(n)} ${n === 1 ? one : many || one + "s"}`;
+
+  // What each module's frame adds: key numbers for the band, and cards for the context column.
+  const FRAME = {
+    async home() {
+      const [rel, ov] = await Promise.all([peek("releases_list"), peek("stats_overview", { p_days: 30 })]);
+      const next = rel.filter((r) => r.days_away != null && r.days_away >= 0).sort((a, b) => a.days_away - b.days_away)[0];
+      const grown = ov.tiles.new_fans[0], series = ov.fans_by_day.map((p) => p.n);
+      const lead = h("div", { class: "hero" },
+        next ? h("a", { class: "hero__card hero__card--release", href: "#release/" + next.id },
+            h("div", { class: "hero__eyebrow" }, "Next release"),
+            h("div", { class: "hero__title" }, next.title),
+            h("div", { class: "hero__meta" }, fmtDay(next.release_date) + " · " + countdown(next.days_away)),
+            h("div", { class: "hero__bar", "aria-hidden": "true" }, h("span", { style: `width:${next.tasks ? Math.round((next.done / next.tasks) * 100) : 0}%` })),
+            h("div", { class: "hero__foot" }, `${next.done} of ${next.tasks} tasks done` + (next.overdue ? ` · ${next.overdue} overdue` : "") + (next.next_task ? ` · next: ${next.next_task.title}` : "")))
+          : h("a", { class: "hero__card hero__card--release", href: me.manager ? "#releases/new" : "#releases" },
+            h("div", { class: "hero__eyebrow" }, "Next release"), h("div", { class: "hero__title" }, "Nothing planned yet"),
+            h("div", { class: "hero__meta" }, me.manager ? "Plan the next drop to get a dated checklist." : "The manager hasn't planned the next drop yet.")),
+        h("a", { class: "hero__card", href: "#stats" },
+          h("div", { class: "hero__eyebrow" }, "List growth · last 30 days"),
+          h("div", { class: "hero__title" }, (grown > 0 ? "+" : "") + nf(grown) + " " + (grown === 1 ? "fan" : "fans")),
+          h("div", { class: "hero__meta" }, `${nf(ov.tiles.fans_total)} subscribed now`),
+          heroSpark(series)));
+      return { lead };
+    },
+    async releases() {
+      const [list, mine] = await Promise.all([peek("releases_list"), peek("release_my_tasks")]);
+      const ahead = list.filter((r) => r.days_away == null || r.days_away >= 0), next = ahead.filter((r) => r.days_away != null).sort((a, b) => a.days_away - b.days_away)[0];
+      const tasks = sum(list, (r) => r.tasks), done = sum(list, (r) => r.done), overdue = sum(list, (r) => r.overdue);
+      return {
+        kpis: [
+          { label: "Planned", value: nf(ahead.length), sub: list.length - ahead.length ? plural(list.length - ahead.length, "already out", "already out") : "release plans" },
+          { label: "Next release", value: next ? (next.days_away === 0 ? "Today" : next.days_away + (next.days_away === 1 ? " day" : " days")) : "–", sub: next ? next.title : "No date set", href: next ? "#release/" + next.id : null },
+          { label: "Tasks done", value: tasks ? Math.round((done / tasks) * 100) + "%" : "–", sub: `${nf(done)} of ${nf(tasks)}`, progress: tasks ? done / tasks : 0 },
+          { label: "Overdue", value: nf(overdue), sub: overdue ? "need attention" : "nothing late", tone: overdue ? "bad" : "good" },
+        ],
+        rail: [
+          railCard("Your tasks", mine.length ? mine.slice(0, 6).map((t) => h("a", { class: "railrow", href: "#release/" + t.release_id }, h("b", null, t.title),
+            h("span", { class: t.overdue ? "railrow__bad" : "" }, (t.overdue ? "Overdue · " : "") + (t.due_date ? fmtDay(t.due_date) : "No date") + " · " + t.release_title))) : h("p", { class: "muted" }, "Nothing assigned to you right now.")),
+          railCard("How a release plan works", steps([["Add the release", "Give it a date and it gets a 15-step checklist, dated back from release day."], ["Share out the tasks", "Each task has an owner and a due date."],
+            ["Tick them off", "Anyone on the team can tick a task. Overdue ones show up in alerts."], ["Release day", "One button switches the smart link on, releases the QR drop and queues the email."]])),
+        ],
+      };
+    },
+    async calendar() {
+      const today = new Date(), iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      const to = new Date(today); to.setDate(to.getDate() + 30);
+      const items = await peek("calendar_items", { p_from: iso(today), p_to: iso(to) });
+      const count = (k) => items.filter((i) => i.kind === k && !i.done).length;
+      return { kpis: [
+        { label: "Next 30 days", value: nf(items.filter((i) => !i.done).length), sub: "things coming up" },
+        { label: "Release days", value: nf(count("release")), sub: "in the next 30 days" },
+        { label: "Shows", value: nf(count("show")), sub: "confirmed" },
+        { label: "Tasks due", value: nf(count("task")), sub: "still open" },
+      ], rail: [railCard("Coming up next", items.filter((i) => !i.done).slice(0, 8).map((i) => h("a", { class: "railrow", href: i.kind === "show" ? (me.manager ? "#booking/" + i.id : "#bookings") : "#release/" + i.id },
+        h("b", null, i.title), h("span", null, fmtDay(i.date) + " · " + (i.kind === "release" ? "Release day" : i.kind === "show" ? "Show" : "Task")))), !items.some((i) => !i.done) && h("p", { class: "muted" }, "Nothing in the next 30 days."))] };
+    },
+    async bookings() {
+      if (!me.manager) {
+        const shows = await peek("shows_list"), up = shows.filter((s) => s.status === "confirmed" && (s.days_away == null || s.days_away >= 0)), next = up[0];
+        return { kpis: [
+          { label: "Coming up", value: nf(up.length), sub: "confirmed shows" },
+          { label: "Next show", value: next && next.days_away != null ? (next.days_away === 0 ? "Today" : next.days_away + (next.days_away === 1 ? " day" : " days")) : "–", sub: next ? next.event_name : "Nothing confirmed" },
+          { label: "Played", value: nf(shows.filter((s) => s.status === "played").length), sub: "so far" },
+        ] };
+      }
+      const rows = (await peek("bookings_list")).rows, of = (s) => rows.filter((b) => b.status === s);
+      const fee = (list) => sum(list, (b) => b.fee), won = of("confirmed").length + of("played").length, closed = won + of("declined").length;
+      return { kpis: [
+        { label: "New enquiries", value: nf(of("enquiry").length), sub: of("enquiry").filter((b) => b.unseen).length ? plural(of("enquiry").filter((b) => b.unseen).length, "not opened yet", "not opened yet") : "all opened", tone: of("enquiry").some((b) => b.unseen) ? "bad" : null },
+        { label: "Quoted", value: nf(of("quoted").length), sub: fee(of("quoted")) ? money(fee(of("quoted"))) + " out for reply" : "waiting on a reply" },
+        { label: "Confirmed", value: money(fee(of("confirmed"))) || "$0", sub: plural(of("confirmed").length, "show") + " locked in" },
+        { label: "Played", value: nf(of("played").length), sub: fee(of("played")) ? money(fee(of("played"))) + " earned" : "shows done" },
+        { label: "Win rate", value: closed ? Math.round((won / closed) * 100) + "%" : "–", sub: closed ? `${won} of ${closed} decided` : "no decisions yet", progress: closed ? won / closed : 0 },
+      ], rail: bookingsState.view === "board" ? [] : [
+        railCard("The pipeline", miniBars(STAGES.map(([k, label]) => ({ label, value: of(k).length })))),
+        railCard("Next confirmed shows", of("confirmed").filter((b) => b.days_away == null || b.days_away >= 0).sort((a, b) => (a.days_away ?? 9999) - (b.days_away ?? 9999)).slice(0, 4).map((b) => h("a", { class: "railrow", href: "#booking/" + b.id }, h("b", null, b.event_name),
+          h("span", null, [b.event_date ? fmtDay(b.event_date) : "No date", b.city].filter(Boolean).join(" · ")))), !of("confirmed").length && h("p", { class: "muted" }, "Nothing confirmed yet.")),
+        railCard("Good to know", tips(["The booking form on the website drops enquiries straight in here.", "Artists only ever see confirmed shows, never fees or contacts.", "Switch to Board to drag bookings between stages."])),
+      ] };
+    },
+    async contacts() {
+      if (!me.manager) return {};
+      const rows = await peek("contacts_list", { p_search: "", p_kind: null }), n = (k) => rows.filter((c) => c.kind === k).length;
+      const kinds = CONTACT_KINDS.map(([k, label]) => ({ label, value: n(k) })).filter((r) => r.value);
+      return {
+        kpis: [
+          { label: "Contacts", value: nf(rows.length), sub: "in the address book" },
+          { label: "Promoters", value: nf(n("promoter")), sub: "people who book shows" },
+          { label: "Press and radio", value: nf(n("press") + n("radio")), sub: "for release coverage" },
+          { label: "Linked to bookings", value: nf(rows.filter((c) => Number(c.bookings) > 0).length), sub: "have worked with you" },
+        ],
+        rail: [
+          kinds.length ? railCard("By kind", miniBars(kinds)) : null,
+          railCard("Getting the most from contacts", tips(["Open a booking and save its contact with one click, so the history stays together.", "Add a note after every call or email. It's the first thing you'll want next time.", "Only managers can see contacts. Fans are kept separately."])),
+        ],
+      };
+    },
+    async press() {
+      const [docs, links] = await Promise.all([peek("press_docs_list"), peek("press_links_list")]);
+      const live = links.filter((l) => l.state === "on"), opens = sum(links, (l) => l.opens), last = links.map((l) => l.last_opened_at).filter(Boolean).sort().pop();
+      return { kpis: [
+        { label: "Private documents", value: nf(docs.length), sub: docs.length ? "riders and files" : "none uploaded yet" },
+        { label: "Promoter links", value: nf(live.length), sub: `working now, of ${nf(links.length)} made` },
+        { label: "Times opened", value: nf(opens), sub: "across all links" },
+        { label: "Last opened", value: last ? ago(last) : "–", sub: last ? fmtDate(last) : "no link opened yet" },
+      ], rail: [
+        railCard("How promoter links work", steps([["Upload the rider", "Private documents never show on the public page."], ["Make a link per promoter", "Each one opens the press page with the documents unlocked."], ["See who opened it", "Every link counts its opens. Switch one off any time."]])),
+        railCard("On the public page", tips(["Bio, headline numbers and awards", "Press photos and logos to download", "Recent coverage, from the Website news list"])),
+      ] };
+    },
+    async fans() {
+      const [ov, towns] = await Promise.all([peek("stats_overview", { p_days: 30 }), peek("fans_by_city")]);
+      const t = ov.tiles, diff = t.new_fans[0] - t.new_fans[1], by = (k) => sum(ov.new_by_week, (w) => w[k]);
+      const top = towns.cities[0], joined = [{ label: "Website", value: by("website") }, { label: "QR drops", value: by("qr") }, { label: "Imported", value: by("import") }].filter((r) => r.value);
+      return {
+        kpis: [
+          { label: "Subscribed", value: nf(t.fans_total), sub: "can be emailed" },
+          { label: "New in 30 days", value: nf(t.new_fans[0]), sub: diff === 0 ? "same as the 30 days before" : `${nf(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"} than the 30 days before`, tone: diff > 0 ? "good" : diff < 0 ? "bad" : null },
+          { label: "From QR drops", value: nf(t.qr_signups[0]), sub: "signups in 30 days" },
+          { label: "Unsubscribed", value: nf(t.unsubscribes[0]), sub: "in 30 days", tone: t.unsubscribes[0] > t.unsubscribes[1] ? "bad" : null },
+          { label: "Biggest town", value: top ? top.city : "–", sub: top ? plural(top.fans, "fan") : "no towns given yet", href: "#stats" },
+        ],
+        rail: [
+          towns.cities.length ? railCard("Where they are", miniBars(towns.cities.slice(0, 6).map((c) => ({ label: c.city, value: c.fans }))), h("p", { class: "hint" }, `${nf(towns.unplaced)} fans haven't given a town.`)) : null,
+          joined.length ? railCard("How they joined, last 30 days", miniBars(joined)) : null,
+          railCard("Good to know", tips(["Click any fan to see everything about them.", "Tags and saved audiences let you email just the right people.", "Only subscribed fans are ever emailed."])),
+        ],
+      };
+    },
+    async drops() {
+      const list = await peek("drops_list"), signups = sum(list, (d) => d.signups), listeners = sum(list, (d) => d.listeners);
+      return {
+        kpis: [
+          { label: "Live now", value: nf(list.filter((d) => d.status === "live").length), sub: `of ${plural(list.length, "drop")}` },
+          { label: "Signups", value: nf(signups), sub: "emails collected" },
+          { label: "Listened", value: signups ? Math.round((listeners / signups) * 100) + "%" : "–", sub: `${nf(listeners)} of ${nf(signups)} pressed play`, progress: signups ? listeners / signups : 0 },
+          { label: "Plays", value: nf(sum(list, (d) => d.plays)), sub: "early listens" },
+          { label: "QR codes", value: nf(sum(list, (d) => d.placements)), sub: "out in the world" },
+        ],
+        rail: [railCard("How a QR drop works", steps([["Upload the track", "It's stored privately. Fans can only stream it from their own link."], ["Make a QR code per place", "One for each poster or show, so you can see which worked."],
+          ["Go live", "A scan collects an email and sends a personal listening link."], ["Mark it released", "Every link then points to the released single."]]))],
+      };
+    },
+    async email() {
+      const [list, audience] = await Promise.all([peek("campaigns_list"), peek("segment_count", { p_segment: {} })]);
+      const sent = list.filter((c) => c.kind === "broadcast" && c.status === "sent"), delivered = sum(list, (c) => c.sent), opened = sum(list, (c) => c.opened), clicked = sum(list, (c) => c.clicked);
+      return {
+        kpis: [
+          { label: "Audience", value: nf(audience), sub: "subscribed fans" },
+          { label: "Emails sent", value: nf(sent.length), sub: list.filter((c) => c.status === "draft").length ? plural(list.filter((c) => c.status === "draft").length, "draft") + " waiting" : "to the list" },
+          { label: "Delivered", value: nf(delivered), sub: "messages in inboxes" },
+          { label: "Open rate", value: delivered ? Math.round((opened / delivered) * 100) + "%" : "–", sub: "an estimate", progress: delivered ? opened / delivered : 0 },
+          { label: "Click rate", value: delivered ? Math.round((clicked / delivered) * 100) + "%" : "–", sub: "tapped a link", progress: delivered ? clicked / delivered : 0 },
+        ],
+        rail: [railCard("Good to know", tips(["Write {{first_name}} and each fan sees their own name.", "A.R.T's details and an unsubscribe link are added to every email automatically.", "Send yourself a test first. Sent emails can't be changed.", "Only subscribed fans are ever emailed."]))],
+      };
+    },
+    async links() {
+      const list = await peek("smart_links_list"), views = sum(list, (l) => l.views), clicks = sum(list, (l) => l.clicks);
+      const best = list.filter((l) => l.views > 0).sort((a, b) => b.clicks - a.clicks)[0];
+      return {
+        kpis: [
+          { label: "Switched on", value: nf(list.filter((l) => l.is_live).length), sub: `of ${plural(list.length, "link")}` },
+          { label: "Visits", value: nf(views), sub: "people who opened a link" },
+          { label: "Clicks through", value: nf(clicks), sub: "went on to a service" },
+          { label: "Click rate", value: views ? Math.round((clicks / views) * 100) + "%" : "–", sub: "of visits", progress: views ? clicks / views : 0 },
+          { label: "Most clicked", value: best ? best.title : "–", sub: best ? plural(best.clicks, "click") : "no visits yet", href: best ? "#link/" + best.id : null },
+        ],
+        rail: [railCard("Where to share a link", tips(["Use “Copy for Instagram” and the other tagged copies, so you can see which channel sends people.", "Put the link in every bio on release day.", "Before release day, switch on “tell me when it's out” to collect emails."]))],
+      };
+    },
+    async radar() {
+      const [accounts, pat] = await Promise.all([peek("radar_accounts_list"), peek("radar_patterns", { p_account_id: null, p_days: 90 })]);
+      const last = accounts.map((a) => a.last_checked_at).filter(Boolean).sort().pop();
+      return { kpis: [
+        { label: "Artists watched", value: nf(accounts.length), sub: accounts.some((a) => a.last_error) ? "one or more couldn't be fetched" : "on the watchlist", tone: accounts.some((a) => a.last_error) ? "bad" : null },
+        { label: "Reels tracked", value: nf(sum(accounts, (a) => a.reels)), sub: "in total" },
+        { label: "Breakouts", value: nf(pat.breakouts), sub: `of ${nf(pat.reels)} reels in 90 days`, progress: pat.reels ? pat.breakouts / pat.reels : 0 },
+        { label: "Posting pace", value: pat.per_week != null ? String(pat.per_week) : "–", sub: "reels a week per artist" },
+        { label: "Last checked", value: last ? ago(last) : "–", sub: last ? fmtDate(last) : "not checked yet" },
+      ] };
+    },
+    async site() {
+      return { rail: [
+        railCard("How publishing works", steps([["Change events or news", "Edit, add or reorder. Nothing is public yet."], ["Publish", "One button sends every change to the live site."], ["Wait a minute", "The site rebuilds itself. Refresh artmusic.co.nz to see it."]])),
+        railCard("Good to know", tips(["Past events drop off the site by themselves.", "News items also feed the “recent coverage” on the press page.", "Only managers can publish. Artists can look."])),
+      ] };
+    },
+    async team() {
+      const d = await peek("team_list"), mgr = d.members.filter((m) => m.role === "manager").length;
+      return {
+        kpis: [
+          { label: "People with access", value: nf(d.members.length), sub: "can log in" },
+          { label: "Managers", value: nf(mgr), sub: "can change everything" },
+          { label: "Artists", value: nf(d.members.length - mgr), sub: "can view and tick tasks" },
+          { label: "Invites waiting", value: nf((d.invites || []).length), sub: (d.invites || []).length ? "haven't logged in yet" : "nobody pending" },
+        ],
+        rail: [railCard("What each role can do", h("div", { class: "roles" },
+          h("div", null, h("b", null, "Manager"), h("span", null, "Sees and changes everything: fans, email, bookings, fees, contacts and the team.")),
+          h("div", null, h("b", null, "Artist"), h("span", null, "Sees fans, releases, stats and confirmed shows. Can tick off tasks. Never sees fees, contacts or enquiries."))))],
+      };
+    },
+  };
+
+  function heroSpark(values) {
+    if (!values || values.length < 2) return null;
+    const W = 320, H = 56, lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
+    const x = (i) => (i / (values.length - 1)) * W, y = (v) => H - 4 - ((v - lo) / span) * (H - 10);
+    const line = values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+    return sv("svg", { class: "hero__spark", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", "aria-hidden": "true" },
+      sv("path", { d: `${line} L ${W} ${H} L 0 ${H} Z`, class: "hero__sparkfill" }), sv("path", { d: line, class: "hero__sparkline" }));
+  }
+
+  // Lays a screen out inside the frame, then fills in the frame's numbers and context column.
+  let frameRun = 0;
+  function show(...kids) {
+    const all = kids.flat(Infinity).filter((k) => k != null && k !== false), isEl = (k) => k && k.nodeType === 1;
+    const band = all.find((k) => isEl(k) && k.classList.contains("ph"));
+    view.textContent = "";
+    if (!band) { view.append(h("div", { class: "page" }, all)); return; }
+    // the old "← All drops" link is replaced by the breadcrumb in the band
+    let rest = all.filter((k) => k !== band && !(isEl(k) && k.classList.contains("back")));
+    // a row of number tiles straight after the head becomes the band's key numbers
+    // a row of section tabs straight after the head sits along the bottom of the band
+    let tabs = null;
+    if (isEl(rest[0]) && rest[0].classList.contains("segs")) { tabs = rest.shift(); tabs.classList.add("ph__tabs"); band.firstChild.append(tabs); }
+    const addKpis = (el) => (tabs ? tabs.before(el) : band.firstChild.append(el));
+    const at = rest.slice(0, 3).findIndex((k) => isEl(k) && (k.classList.contains("kpis") || k.classList.contains("tiles")));
+    if (at > -1) { const t = rest.splice(at, 1)[0]; if (t.classList.contains("tiles")) t.classList.add("kpis--tiles"); addKpis(t); }
+    const key = moduleOf(routeName), listScreen = !PARENT[routeName];
+    const main = h("div", { class: "page__main" }, rest), rail = h("aside", { class: "rail", "aria-label": "More about this screen", hidden: true });
+    const page = h("div", { class: "page page--" + key + (listScreen ? " page--list" : " page--record") }, h("div", { class: "cols" }, main, rail));
+    view.append(band, page);
+
+    const fill = listScreen && FRAME[key];
+    if (key === "stats") return;
+    if (!fill) return;
+    const run = ++frameRun;
+    // hold the band's height steady while the numbers load
+    if (!band.querySelector(".kpis, .tiles") && key !== "home") addKpis(h("div", { class: "kpis kpis--loading", "aria-hidden": "true" }, [0, 1, 2, 3].map(() => h("div", { class: "kpi" }, h("div", { class: "kpi__label" }, " "), h("div", { class: "kpi__value" }, " "), h("div", { class: "kpi__sub" }, " ")))));
+    fill().then((f) => {
+      if (run !== frameRun || !band.isConnected) return;
+      const holder = band.querySelector(".kpis--loading");
+      if (f.kpis && f.kpis.length) { const strip = kpiStrip(f.kpis); const old = band.querySelector(".kpis"); if (old) old.replaceWith(strip); else addKpis(strip); }
+      else if (holder) holder.remove();
+      if (f.lead) main.prepend(f.lead);
+      const cards = (f.rail || []).filter(Boolean);
+      if (cards.length) { rail.append(...cards); rail.hidden = false; page.classList.add("page--rail"); }
+    }).catch(() => { const holder = band.querySelector(".kpis--loading"); if (holder) holder.remove(); });
+  }
+  // A full-width list, the way a CRM shows records: one row each, the whole row opens it.
+  const opens = (href) => ({ class: "click", tabindex: "0", onclick: () => (location.hash = href), onkeydown: (e) => { if (e.key === "Enter") location.hash = href; } });
+  const listTable = (cols, rows) => h("div", { class: "tablewrap" }, h("table", { class: "list" },
+    h("thead", null, h("tr", null, cols.map((c) => Array.isArray(c) ? h("th", { class: "num" }, c[0]) : h("th", null, c)))), h("tbody", null, rows)));
+  const numCell = (v) => h("td", { class: "num" }, v);
+  const nameCell = (title, sub) => h("td", null, h("div", { class: "cellmain" },
+    h("span", { class: "thumb", "aria-hidden": "true" }, (String(title || "?").trim()[0] || "?").toUpperCase()),
+    h("div", { class: "cellmain__text" }, h("div", { class: "strong" }, title), sub ? h("div", { class: "muted" }, sub) : null)));
+  const meter = (done, total, label) => h("div", { class: "meter" },
+    h("div", { class: "progress", role: "img", "aria-label": label }, h("span", { style: `width:${total ? Math.round((done / total) * 100) : 0}%` })), h("span", { class: "muted" }, label));
+  const emptyState = (title, text, action) => h("div", { class: "panel estate" }, h("div", { class: "estate__mark", "aria-hidden": "true" }), h("h2", null, title), h("p", null, text), action || null);
   const tile = (num, cap) => h("div", { class: "tile" }, h("div", { class: "tile__num" }, nf(num)), h("div", { class: "tile__cap" }, cap));
 
   // ================================================================ HOME
@@ -311,38 +641,50 @@
     };
     const upcoming = shows.filter((s) => s.status === "confirmed" && (s.days_away == null || s.days_away >= 0)).slice(0, 3);
     const tick = async (t, box) => { try { await rpc("release_task_toggle", { p_id: t.id, p_done: true }); toast("Done"); homeView(); } catch (e) { box.checked = false; toast(friendly(e), true); } };
+    const panel = (key, title, link, ...kids) => on(key) && h("section", { class: "panel" }, h("div", { class: "panel__head" }, h("h2", null, title), link), ...kids);
+    const more = (href, text) => h("a", { class: "panel__more", href }, text);
+    const shortcut = (href, title, what) => h("a", { class: "shortcut", href }, h("b", null, title), h("span", null, what));
     show(
       head("Kia ora" + (me.display_name ? ", " + me.display_name : ""), h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: choosePanels }, "Choose panels")),
-      on("numbers") && h("div", { class: "tiles" },
-        tile(d.fans, "Fans on the list"), tile(d.fans_week, "New this week"),
-        tile(d.qr_signups, "QR signups"), tile(d.plays, "Early listens played")),
-      bk.unseen > 0 && h("a", { class: "banner banner--link", href: "#bookings" }, h("b", null, bk.unseen === 1 ? "1 new booking enquiry. " : bk.unseen + " new booking enquiries. "), "Open Bookings to reply."),
-      on("shows") && upcoming.length ? h("section", { class: "panel" }, h("h2", null, "Next shows"), upcoming.map(showRow)) : null,
-      on("tasks") && mine.length ? h("section", { class: "panel" }, h("h2", null, "Your tasks"), mine.map((t) => {
-        const box = h("input", { type: "checkbox", id: "mine-" + t.id });
-        box.addEventListener("change", () => tick(t, box));
-        return h("div", { class: "task" }, box, h("label", { for: box.id, class: "task__title" }, t.title),
-          h("div", { class: "task__meta" }, t.overdue && h("span", { class: "tag tag--unsubscribed" }, "overdue"),
-            h("span", null, t.due_date ? new Date(t.due_date + "T00:00:00").toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" }) : "No date"),
-            h("a", { href: "#release/" + t.release_id }, t.release_title)));
-      })) : null,
-      on("activity") && h("section", { class: "panel" }, h("h2", null, "What's been happening"),
-        feed.length ? feed.slice(0, 12).map((i) => { const l = activityLine(i); return l && h("a", { class: "row row--link", href: l[2] },
-          h("div", { class: "row__main" }, h("div", { class: "strong" }, l[0]), l[1] ? h("div", { class: "muted" }, l[1]) : null),
-          h("div", { class: "row__side muted" }, ago(i.at))); })
-          : h("p", { class: "muted" }, "Nothing in the last two weeks. New fans, sent emails and ticked-off tasks will show up here."),
-        feed.length ? h("p", { class: "hint", style: "margin-top:10px" }, "The last two weeks." + (me.manager ? "" : " Bookings are handled by the manager, so they aren't listed here.")) : null),
-      on("fans") && h("section", { class: "panel" }, h("h2", null, "Newest fans"),
-        d.latest.length ? d.latest.map((f) => h("div", { class: "row" },
-          h("div", { class: "row__main" }, h("div", { class: "strong" }, f.first_name || f.email), h("div", { class: "muted" }, [f.first_name ? f.email : "", f.city].filter(Boolean).join(" · "))),
-          h("div", { class: "row__side muted" }, sourceLabel(f.consent_source) + " · " + fmtDate(f.created_at))))
-          : h("p", { class: "muted" }, "No fans yet. They'll appear here as people sign up.")),
+      on("numbers") && kpiStrip([
+        { label: "Fans on the list", value: nf(d.fans), sub: "subscribed", href: "#fans" },
+        { label: "New this week", value: nf(d.fans_week), sub: d.fans_week ? "joined in the last 7 days" : "nobody new yet", tone: d.fans_week ? "good" : null, href: "#fans" },
+        { label: "QR signups", value: nf(d.qr_signups), sub: plural(d.drops_live, "drop") + " live", href: "#drops" },
+        { label: "Early listens", value: nf(d.plays), sub: "plays of unreleased tracks", href: "#drops" },
+        me.manager ? { label: "Enquiries to open", value: nf(bk.unseen), sub: bk.unseen ? "waiting for a reply" : "all caught up", tone: bk.unseen ? "bad" : "good", href: "#bookings" }
+                   : { label: "Your open tasks", value: nf(mine.length), sub: mine.some((t) => t.overdue) ? "some are overdue" : "on track", tone: mine.some((t) => t.overdue) ? "bad" : null, href: "#releases" },
+      ]),
       PANELS.every(([key]) => !on(key)) && h("div", { class: "panel empty" }, "You've hidden every panel. Use “Choose panels” to bring some back."),
-      on("website") && h("section", { class: "panel" }, h("h2", null, "Website"),
-        h("div", { class: "form__actions" },
-          h("a", { class: "btn btn--soft", href: "#site" }, me.manager ? "Edit events & news" : "See events & news"),
-          h("a", { class: "btn btn--soft", href: "../../", target: "_blank", rel: "noopener" }, "View the site"))),
-      h("p", { class: "muted" }, me.manager ? "You're a manager: you can change everything and invite the team." : "You're on the team: you can see everything. The manager makes changes."));
+      h("div", { class: "dash" },
+        h("div", { class: "dash__col" },
+          panel("tasks", "Your tasks", more("#releases", "All releases"), mine.length ? mine.map((t) => {
+            const box = h("input", { type: "checkbox", id: "mine-" + t.id });
+            box.addEventListener("change", () => tick(t, box));
+            return h("div", { class: "task" }, box, h("label", { for: box.id, class: "task__title" }, t.title),
+              h("div", { class: "task__meta" }, t.overdue && h("span", { class: "tag tag--unsubscribed" }, "overdue"),
+                h("span", null, t.due_date ? new Date(t.due_date + "T00:00:00").toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" }) : "No date"),
+                h("a", { href: "#release/" + t.release_id }, t.release_title)));
+          }) : h("p", { class: "muted" }, "Nothing assigned to you right now. Tasks from release plans show up here.")),
+          panel("activity", "What's been happening", null,
+            feed.length ? feed.slice(0, 12).map((i) => { const l = activityLine(i); return l && h("a", { class: "row row--link", href: l[2] },
+              h("div", { class: "row__main" }, h("div", { class: "strong" }, l[0]), l[1] ? h("div", { class: "muted" }, l[1]) : null),
+              h("div", { class: "row__side muted" }, ago(i.at))); })
+              : h("p", { class: "muted" }, "Nothing in the last two weeks. New fans, sent emails and ticked-off tasks will show up here."),
+            feed.length ? h("p", { class: "hint", style: "margin-top:10px" }, "The last two weeks." + (me.manager ? "" : " Bookings are handled by the manager, so they aren't listed here.")) : null)),
+        h("div", { class: "dash__col" },
+          panel("shows", "Next shows", more("#calendar", "Calendar"), upcoming.length ? upcoming.map(showRow) : h("p", { class: "muted" }, "No confirmed shows coming up.")),
+          panel("fans", "Newest fans", more("#fans", "All fans"),
+            d.latest.length ? d.latest.map((f) => h("div", { class: "row" },
+              h("div", { class: "row__main" }, h("div", { class: "strong" }, f.first_name || f.email), h("div", { class: "muted" }, [f.first_name ? f.email : "", f.city].filter(Boolean).join(" · "))),
+              h("div", { class: "row__side muted" }, sourceLabel(f.consent_source) + " · " + fmtDate(f.created_at))))
+              : h("p", { class: "muted" }, "No fans yet. They'll appear here as people sign up.")),
+          panel("website", "Shortcuts", null, h("div", { class: "shortcuts" },
+            me.manager && shortcut("#email", "Write an email", "To the whole list or one audience"),
+            me.manager && shortcut("#releases/new", "Plan a release", "Get a dated checklist"),
+            me.manager && shortcut("#drops/new", "New QR drop", "Early listen for an email"),
+            shortcut("#site", me.manager ? "Edit the website" : "Website", "Events and news"),
+            shortcut("#stats", "See the stats", "Growth and the fan map"),
+            h("a", { class: "shortcut", href: "../../", target: "_blank", rel: "noopener" }, h("b", null, "View the site"), h("span", null, "artmusic.co.nz")))))));
   }
 
   // ================================================================ FANS
@@ -530,13 +872,12 @@
       title.focus();
     };
     show(head("QR drops", me.manager && h("button", { class: "btn btn--ink btn--sm", onclick: create }, "New drop")),
-      drops.length ? h("div", { class: "dropcards" }, drops.map((d) => h("a", { class: "dropcard", href: "#drop/" + d.id },
-        h("span", { class: "tag tag--" + d.status }, d.status), h("h3", null, d.title),
-        h("div", { class: "muted" }, d.release_at ? "Release " + fmtDate(d.release_at) : "No release date yet"),
-        h("div", { class: "dropcard__stats" },
-          h("div", null, h("b", null, nf(d.signups)), "signups"), h("div", null, h("b", null, nf(d.listeners)), "listened"),
-          h("div", null, h("b", null, nf(d.plays)), "plays"), h("div", null, h("b", null, nf(d.placements)), "QR codes")))))
-        : h("div", { class: "panel empty" }, "No drops yet. A drop gives fans an early listen of an unreleased single in exchange for their email."));
+      drops.length ? listTable(["Drop", "Status", ["Signups"], ["Listened"], ["Listen rate"], ["Plays"], ["QR codes"]], drops.map((d) => h("tr", opens("#drop/" + d.id),
+        nameCell(d.title, d.release_at ? "Release " + fmtDate(d.release_at) : "No release date yet"),
+        h("td", null, h("span", { class: "tag tag--" + d.status }, d.status)),
+        numCell(nf(d.signups)), numCell(nf(d.listeners)), numCell(pct(d.listeners, d.signups)), numCell(nf(d.plays)), numCell(nf(d.placements)))))
+        : emptyState("No drops yet", "A drop gives fans an early listen of an unreleased single in exchange for their email.",
+            me.manager && h("button", { class: "btn btn--grad", type: "button", onclick: create }, "Make the first drop")));
   }
 
   const toLocal = (iso) => { if (!iso) return ""; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -694,7 +1035,7 @@
             h("td", null, h("span", { class: "tag tag--" + (c.status === "sent" ? "released" : c.status === "sending" ? "live" : "draft") }, c.kind === "broadcast" ? c.status : "on")),
             h("td", { class: "num" }, nf(c.sent)), h("td", { class: "num" }, pct(c.opened, c.sent)), h("td", { class: "num" }, pct(c.clicked, c.sent)), h("td", { class: "num" }, nf(c.failed)));
         }))))
-        : h("div", { class: "panel empty" }, "No emails yet. Write one to tell the list about new music or a show."),
+        : emptyState("No emails yet", "Write one to tell the list about new music or a show.", me.manager && h("button", { class: "btn btn--grad", type: "button", onclick: create }, "Write the first email")),
       h("p", { class: "hint", style: "margin:14px 0 22px" }, "Opened and clicked numbers come from the email service once it's connected. Opens are an estimate: some mail apps hide them."),
       h("section", { class: "panel" }, h("h2", null, "Automatic emails"),
         h("p", { class: "muted", style: "margin:-6px 0 8px" }, "Emails the centre sends by itself. Each one only goes out while it's switched on." + (me.manager ? " Read the wording before you switch one on." : "")),
@@ -1009,15 +1350,25 @@
       onclick: () => { bookingsState.view = v; try { localStorage.setItem("art_bookings_view", v); } catch (_) { /* fine: it just won't be remembered */ } bookingsView(); } }, label);
     const views = h("div", { class: "segs", role: "group", "aria-label": "How to show bookings" }, viewBtn("list", "List"), viewBtn("board", "Board"));
 
-    const groups = STAGES.map(([key, label]) => {
-      const rows = data.rows.filter((b) => b.status === key);
-      if (!rows.length && (key === "declined" || key === "played")) return null;
-      const total = key === "confirmed" ? rows.reduce((s, b) => s + (Number(b.fee) || 0), 0) : 0;
-      return h("section", { class: "stage" }, h("div", { class: "stage__head" }, h("h2", null, label), h("span", { class: "muted" }, rows.length + (total ? " · " + money(total) + " confirmed" : ""))),
-        rows.length ? h("div", { class: "dropcards" }, rows.map(card)) : h("p", { class: "muted stage__empty" }, key === "enquiry" ? "No new enquiries." : "Nothing here yet."));
-    });
+    // The list: every booking in one table, narrowed by stage.
+    const stageTag = { enquiry: "tag--live", quoted: "", confirmed: "tag--released", played: "", declined: "tag--archived" };
+    const stage = bookingsState.stage || "";
+    const shown = data.rows.filter((b) => !stage || b.status === stage).sort((a, b) => STAGES.findIndex((s) => s[0] === a.status) - STAGES.findIndex((s) => s[0] === b.status));
+    const stageBtn = (key, label, n) => h("button", { class: "seg" + (stage === key ? " seg--on" : ""), type: "button", "aria-pressed": String(stage === key),
+      onclick: () => { bookingsState.stage = key; bookingsView(); } }, label, h("span", { class: "seg__n" }, String(n)));
+    const stageBar = h("div", { class: "segs segs--wrap", role: "group", "aria-label": "Show one stage" }, stageBtn("", "All", data.rows.length),
+      STAGES.map(([key, label]) => stageBtn(key, label, data.rows.filter((b) => b.status === key).length)));
+    const groups = [shown.length ? listTable(["Event", "Stage", "Date", "Who", ["Fee"], "Came in"], shown.map((b) => h("tr", opens("#booking/" + b.id),
+        nameCell(b.event_name, [b.venue, b.city].filter(Boolean).join(", ") || "No venue yet"),
+        h("td", null, h("span", { class: "tag " + (stageTag[b.status] || "") }, stageName(b.status)), b.unseen && h("span", { class: "tag tag--live", style: "margin-left:6px" }, "new")),
+        h("td", null, h("div", null, b.event_date ? fmtDay(b.event_date) : (b.date_notes || "No date yet")), b.event_date && b.days_away != null && b.days_away >= 0 ? h("div", { class: "muted" }, b.days_away === 0 ? "Today" : `in ${b.days_away} days`) : null),
+        h("td", null, h("div", null, b.contact_name || "–"), b.organisation ? h("div", { class: "muted" }, b.organisation) : null),
+        numCell(b.fee != null ? money(b.fee) : h("span", { class: "muted" }, "–")),
+        h("td", null, h("span", { class: "muted" }, ago(b.created_at) + (b.source === "website" ? " · booking form" : ""))))))
+      : emptyState(stage ? "Nothing at this stage" : "No bookings yet", stage ? "Pick another stage, or “All” to see everything." : "Enquiries from the booking form land here. You can also add one that came by phone or email.",
+          !stage && h("button", { class: "btn btn--grad", type: "button", onclick: create }, "Add a booking"))];
     show(head("Bookings", h("a", { class: "btn btn--soft btn--sm", href: "../../book/", target: "_blank", rel: "noopener" }, "View booking form"), h("button", { class: "btn btn--ink btn--sm", onclick: create }, "Add a booking")),
-      views,
+      h("div", { class: "viewbar" }, bookingsState.view === "board" ? h("span") : stageBar, views),
       bookingsState.view === "board" ? [board(), h("p", { class: "hint", style: "margin-top:12px" }, "Drag a card to another column, or use its “Move to” menu. Confirming a booking needs an event date.")] : groups);
   }
 
@@ -1686,14 +2037,15 @@
       title.focus();
     };
     show(head("Releases", me.manager && h("button", { class: "btn btn--ink btn--sm", onclick: create }, "New release")),
-      list.length ? h("div", { class: "dropcards" }, list.map((r) => h("a", { class: "dropcard", href: "#release/" + r.id },
-        h("div", { class: "reel__top" }, h("span", { class: "tag " + (r.days_away != null && r.days_away >= 0 ? "tag--live" : "") }, countdown(r.days_away)),
-          r.overdue > 0 && h("span", { class: "tag tag--unsubscribed" }, r.overdue + " overdue")),
-        h("h3", null, r.title),
-        h("div", { class: "muted" }, (KINDS.find((k) => k[0] === r.kind) || ["", ""])[1] + (r.release_date ? " · " + fmtDay(r.release_date) : "")),
-        h("div", { class: "progress", role: "img", "aria-label": `${r.done} of ${r.tasks} tasks done` }, h("span", { style: `width:${r.tasks ? Math.round((r.done / r.tasks) * 100) : 0}%` })),
-        h("div", { class: "muted" }, r.tasks ? `${r.done} of ${r.tasks} done` + (r.next_task ? ` · next: ${r.next_task.title}` : " · all done") : "No tasks yet"))))
-        : h("div", { class: "panel empty" }, "No releases planned yet. Add one to get a dated checklist for the drop."));
+      list.length ? listTable(["Release", "Release day", "Checklist", "Next task", ["Overdue"]], list.map((r) => h("tr", opens("#release/" + r.id),
+        nameCell(r.title, (KINDS.find((k) => k[0] === r.kind) || ["", ""])[1]),
+        h("td", null, h("div", { class: "strong" }, r.release_date ? fmtDay(r.release_date) : "No date yet"),
+          h("span", { class: "tag " + (r.days_away != null && r.days_away >= 0 ? "tag--live" : "") }, countdown(r.days_away))),
+        h("td", null, r.tasks ? meter(r.done, r.tasks, `${r.done} of ${r.tasks} done`) : h("span", { class: "muted" }, "No tasks yet")),
+        h("td", null, r.next_task ? [h("div", null, r.next_task.title), r.next_task.due_date ? h("div", { class: "muted" }, "Due " + fmtDay(r.next_task.due_date)) : null] : h("span", { class: "muted" }, r.tasks ? "All done" : "–")),
+        numCell(r.overdue > 0 ? h("span", { class: "tag tag--unsubscribed" }, String(r.overdue)) : "0"))))
+        : emptyState("No releases planned yet", "Add one to get a dated checklist for the drop, counted back from release day.",
+            me.manager && h("button", { class: "btn btn--grad", type: "button", onclick: create }, "Plan the first release")));
   }
 
   async function releaseView(id) {
@@ -1867,13 +2219,12 @@
       title.focus();
     };
     show(head("Smart links", me.manager && h("button", { class: "btn btn--ink btn--sm", onclick: create }, "New link")),
-      links.length ? h("div", { class: "dropcards" }, links.map((l) => h("a", { class: "dropcard", href: "#link/" + l.id },
-        h("span", { class: "tag " + (l.is_live ? "tag--live" : "") }, l.is_live ? "on" : "off"), h("h3", null, l.title),
-        h("div", { class: "muted" }, "/go/?s=" + l.slug),
-        h("div", { class: "dropcard__stats" },
-          h("div", null, h("b", null, nf(l.views)), "visits"), h("div", null, h("b", null, nf(l.clicks)), "clicks"),
-          h("div", null, h("b", null, pct(l.clicks, l.views)), "click rate"), h("div", null, h("b", null, nf(l.platform_count)), "services")))))
-        : h("div", { class: "panel empty" }, "No smart links yet. Make one per release and share it everywhere, so fans can pick their own music service."));
+      links.length ? listTable(["Link", "Status", ["Visits"], ["Clicks"], ["Click rate"], ["Services"]], links.map((l) => h("tr", opens("#link/" + l.id),
+        nameCell(l.title, "/go/?s=" + l.slug),
+        h("td", null, h("span", { class: "tag " + (l.is_live ? "tag--live" : "") }, l.is_live ? "on" : "off")),
+        numCell(nf(l.views)), numCell(nf(l.clicks)), numCell(pct(l.clicks, l.views)), numCell(nf(l.platform_count)))))
+        : emptyState("No smart links yet", "Make one per release and share it everywhere, so fans can pick their own music service.",
+            me.manager && h("button", { class: "btn btn--grad", type: "button", onclick: create }, "Make the first link")));
   }
 
   async function linkView(id) {
