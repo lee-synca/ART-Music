@@ -578,13 +578,15 @@
       patterns.textContent = ""; results.textContent = "";
       if (reels.length && (th.themes.length || th.waiting)) {
         // "Unclear" reels are counted but not ranked: they say nothing about what works.
-        const ranked = th.themes.filter((t) => t.theme !== "other"), unclear = th.themes.find((t) => t.theme === "other");
+        // Themes with fewer than 3 reels go last and are dimmed: one reel isn't a pattern.
+        const named = th.themes.filter((t) => t.theme !== "other"), unclear = th.themes.find((t) => t.theme === "other");
+        const ranked = named.filter((t) => t.reels >= 3).concat(named.filter((t) => t.reels < 3).map((t) => ({ ...t, thin: true })));
         const top = Math.max(1, ...ranked.map((t) => Number(t.typical_multiple)));
         patterns.append(h("section", { class: "panel" }, h("h2", null, "Which kinds of reel do best"),
-          ranked.length ? h("div", { class: "themes" }, ranked.map((t) => h("div", { class: "theme" },
+          ranked.length ? h("div", { class: "themes" }, ranked.map((t) => h("div", { class: "theme" + (t.thin ? " theme--thin" : "") },
             h("div", { class: "theme__name" }, THEME_LABELS[t.theme] || t.theme),
             h("div", { class: "theme__bar", "aria-hidden": "true" }, h("span", { style: `width:${Math.max(4, Math.round((t.typical_multiple / top) * 100))}%` })),
-            h("div", { class: "theme__num" }, h("b", null, times(t.typical_multiple)), ` · ${nf(t.reels)} ${t.reels === 1 ? "reel" : "reels"}` + (t.breakouts ? ` · ${nf(t.breakouts)} ${t.breakouts === 1 ? "breakout" : "breakouts"}` : "")))))
+            h("div", { class: "theme__num" }, h("b", null, times(t.typical_multiple)), ` · ${nf(t.reels)} ${t.reels === 1 ? "reel" : "reels"}` + (t.thin ? " · too few to judge" : "") + (t.breakouts ? ` · ${nf(t.breakouts)} ${t.breakouts === 1 ? "breakout" : "breakouts"}` : "")))))
             : h("p", { class: "muted" }, "No reels have been given a theme yet."),
           h("p", { class: "hint", style: "margin-top:12px" },
             "The number is how a typical reel of that kind does against the account's usual views (1× is normal). Themes are chosen by AI from the caption only; it can't see the video. "

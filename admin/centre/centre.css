@@ -127,6 +127,8 @@ tr.click:hover td{background:#fbf8f5}
 .themes{display:grid;gap:12px}
 .theme{display:grid;grid-template-columns:150px 1fr auto;gap:14px;align-items:center;font-size:14.5px}
 .theme__name{font-weight:600}
+.theme--thin .theme__name,.theme--thin .theme__num b{color:var(--ink2);font-weight:500}
+.theme--thin .theme__bar span{background:rgba(23,18,26,.25)}
 .theme__bar{height:10px;background:rgba(23,18,26,.07);border-radius:100px;overflow:hidden}
 .theme__bar span{display:block;height:100%;border-radius:100px;background:var(--magenta)}
 .theme__num{color:var(--ink2);font-size:13.5px;white-space:nowrap}
