@@ -365,3 +365,19 @@ dialog::backdrop{background:rgba(23,18,26,.45)}
 .pop__theme{padding:4px 6px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
 .pop__theme .segs{display:flex;margin:2px 6px 0}
 .pop__theme .seg{flex:1;min-height:34px;padding:0 8px;font-size:13.5px}
+/* bookings board: columns scroll sideways inside their own box, never the whole page */
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(240px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity;align-items:start}
+.board__col{background:var(--tint);border:2px solid transparent;border-radius:16px;padding:12px;min-height:140px;scroll-snap-align:start;display:grid;gap:10px;align-content:start}
+.board__col.is-over{border-color:var(--magenta);background:var(--tint2)}
+.board__head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 4px}
+.board__head h2{font-size:15px}
+.board__empty{padding:8px 4px}
+.kcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:6px;cursor:grab}
+.kcard:active{cursor:grabbing}
+.kcard.is-dragging{opacity:.45}
+.kcard--new{border-color:var(--magenta);box-shadow:0 0 0 1px var(--magenta)}
+.kcard__top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.kcard__title{color:var(--ink);font-size:16px;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.kcard__title:hover{text-decoration:underline}
+.kcard__move{width:100%;margin-top:4px;min-height:40px}
+@media (max-width:760px){.board{grid-auto-columns:78vw}}

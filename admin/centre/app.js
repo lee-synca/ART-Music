@@ -923,6 +923,7 @@
     h("div", { class: "row__main" }, h("div", { class: "strong" }, s.event_name), h("div", { class: "muted" }, [s.venue, s.city].filter(Boolean).join(", ") || "Venue to be confirmed")),
     h("div", { class: "row__side muted", style: "text-align:right" }, h("div", null, h("div", { class: "strong", style: "color:var(--ink)" }, fmtDay(s.event_date)), s.set_time ? h("div", null, s.set_time) : null)));
 
+  const bookingsState = { view: (() => { try { return localStorage.getItem("art_bookings_view") === "board" ? "board" : "list"; } catch (_) { return "list"; } })() };
   async function bookingsView() {
     if (!me.manager) {
       // Artists see the shows that are locked in, not the pipeline or the money.
@@ -949,6 +950,45 @@
         b.fee != null && h("span", { class: "tag", style: "margin-left:auto" }, money(b.fee))),
       h("h3", null, b.event_name),
       h("div", { class: "muted" }, [[b.venue, b.city].filter(Boolean).join(", "), b.organisation || b.contact_name].filter(Boolean).join(" · ")));
+    // The board: one column per stage. Drag a card with a mouse, or use its "Move to"
+    // menu, which works the same with a keyboard or a finger.
+    const stageName = (s) => (STAGES.find((x) => x[0] === s) || ["", s])[1];
+    const moveTo = async (b, stage) => {
+      if (!stage || stage === b.status) return;
+      try { await rpc("booking_set_status", { p_id: b.id, p_status: stage }); toast(`“${b.event_name}” moved to ${stageName(stage)}`); bookingsView(); }
+      catch (e) { toast(friendly(e), true); bookingsView(); }
+    };
+    const boardCard = (b) => {
+      const sel = h("select", { class: "select--sm kcard__move", "aria-label": `Move “${b.event_name}” to another stage` },
+        h("option", { value: "" }, "Move to…"), STAGES.filter(([k]) => k !== b.status).map(([k, label]) => h("option", { value: k }, label)));
+      sel.addEventListener("change", () => moveTo(b, sel.value));
+      const el = h("article", { class: "kcard" + (b.unseen ? " kcard--new" : ""), draggable: "true" },
+        h("div", { class: "kcard__top" }, b.unseen && h("span", { class: "tag tag--live" }, "new"),
+          h("span", { class: "muted" }, b.event_date ? fmtDay(b.event_date) : (b.date_notes || "No date yet")),
+          b.fee != null && h("span", { class: "tag", style: "margin-left:auto" }, money(b.fee))),
+        h("a", { class: "kcard__title", href: "#booking/" + b.id, draggable: "false" }, b.event_name),
+        h("div", { class: "muted" }, [b.city, b.organisation || b.contact_name].filter(Boolean).join(" · ")),
+        sel);
+      el.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", b.id); e.dataTransfer.effectAllowed = "move"; el.classList.add("is-dragging"); });
+      el.addEventListener("dragend", () => el.classList.remove("is-dragging"));
+      return el;
+    };
+    const board = () => h("div", { class: "board", role: "group", "aria-label": "Bookings by stage" }, STAGES.map(([key, label]) => {
+      const rows = data.rows.filter((b) => b.status === key);
+      const total = key === "confirmed" ? rows.reduce((s, b) => s + (Number(b.fee) || 0), 0) : 0;
+      const col = h("section", { class: "board__col", "aria-label": label },
+        h("div", { class: "board__head" }, h("h2", null, label), h("span", { class: "muted" }, rows.length + (total ? " · " + money(total) : ""))),
+        rows.length ? rows.map(boardCard) : h("p", { class: "muted board__empty" }, "Nothing here."));
+      col.addEventListener("dragover", (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; col.classList.add("is-over"); });
+      col.addEventListener("dragleave", (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove("is-over"); });
+      col.addEventListener("drop", (e) => { e.preventDefault(); col.classList.remove("is-over");
+        const b = data.rows.find((x) => x.id === e.dataTransfer.getData("text/plain")); if (b) moveTo(b, key); });
+      return col;
+    }));
+    const viewBtn = (v, label) => h("button", { class: "seg" + (bookingsState.view === v ? " seg--on" : ""), type: "button", "aria-pressed": String(bookingsState.view === v),
+      onclick: () => { bookingsState.view = v; try { localStorage.setItem("art_bookings_view", v); } catch (_) { /* fine: it just won't be remembered */ } bookingsView(); } }, label);
+    const views = h("div", { class: "segs", role: "group", "aria-label": "How to show bookings" }, viewBtn("list", "List"), viewBtn("board", "Board"));
+
     const groups = STAGES.map(([key, label]) => {
       const rows = data.rows.filter((b) => b.status === key);
       if (!rows.length && (key === "declined" || key === "played")) return null;
@@ -956,7 +996,9 @@
       return h("section", { class: "stage" }, h("div", { class: "stage__head" }, h("h2", null, label), h("span", { class: "muted" }, rows.length + (total ? " · " + money(total) + " confirmed" : ""))),
         rows.length ? h("div", { class: "dropcards" }, rows.map(card)) : h("p", { class: "muted stage__empty" }, key === "enquiry" ? "No new enquiries." : "Nothing here yet."));
     });
-    show(head("Bookings", h("a", { class: "btn btn--soft btn--sm", href: "../../book/", target: "_blank", rel: "noopener" }, "View booking form"), h("button", { class: "btn btn--ink btn--sm", onclick: create }, "Add a booking")), groups);
+    show(head("Bookings", h("a", { class: "btn btn--soft btn--sm", href: "../../book/", target: "_blank", rel: "noopener" }, "View booking form"), h("button", { class: "btn btn--ink btn--sm", onclick: create }, "Add a booking")),
+      views,
+      bookingsState.view === "board" ? [board(), h("p", { class: "hint", style: "margin-top:12px" }, "Drag a card to another column, or use its “Move to” menu. Confirming a booking needs an event date.")] : groups);
   }
 
   async function bookingView(id) {
