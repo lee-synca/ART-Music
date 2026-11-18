@@ -151,9 +151,9 @@
 
     <section class="pk-sec" aria-label="Key numbers">
       <div class="wrap pk-stats">
-        <div><div class="stat__num">5M+</div><div class="stat__cap">YouTube views across official videos</div></div>
-        <div><div class="stat__num">2.6M+</div><div class="stat__cap">Digital streams across all platforms</div></div>
-        <div><div class="stat__num">200K</div><div class="stat__cap">Followers across Facebook, Instagram and TikTok</div></div>
+        <div><div class="stat__num" data-stat="youtube_views">5M+</div><div class="stat__cap">YouTube views across official videos</div></div>
+        <div><div class="stat__num" data-stat="streams_total">2.6M+</div><div class="stat__cap">Digital streams across all platforms</div></div>
+        <div><div class="stat__num" data-stat="social_followers">200K</div><div class="stat__cap">Followers across Facebook, Instagram and TikTok</div></div>
         <div><div class="stat__num">2&times;</div><div class="stat__cap">Best Pacific Group, Pacific Music Awards 2025 &amp; 2026</div></div>
       </div>
     </section>
@@ -274,6 +274,7 @@
   <script>
   (function () {
     var $ = function (id) { return document.getElementById(id); };
+    if (window.ART_API) ART_API.applySiteStats();
 
     // copy buttons
     function copier(btn, getText) {

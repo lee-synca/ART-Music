@@ -40,6 +40,18 @@ window.ART_API = (function () {
       if (!path) return "";
       return /^https?:\/\//.test(path) ? path : c.url + "/storage/v1/object/public/artwork/" + path;
     },
+    // Replaces the built-in headline numbers on a page (elements marked data-stat="...")
+    // with the latest ones a manager entered. If none were entered, or the backend
+    // isn't connected, the built-in numbers simply stay.
+    applySiteStats: function () {
+      if (!ready) return;
+      var els = document.querySelectorAll("[data-stat]"); if (!els.length) return;
+      var fmt = function (v) { return v >= 1e6 ? (Math.floor(v / 1e5) / 10).toString() + "M+" : v >= 1e3 ? Math.floor(v / 1e3) + "K+" : String(v); };
+      post("/rest/v1/rpc/site_stats", {}).then(function (s) {
+        if (!s) return;
+        Array.prototype.forEach.call(els, function (el) { var v = s[el.getAttribute("data-stat")]; if (typeof v === "number" && v > 0) el.textContent = fmt(v); });
+      }).catch(function () {});
+    },
     // Only show the visitor messages we wrote ourselves (validation errors).
     friendly: function (e, fallback) { return e && e.code === "22023" && e.message ? e.message : fallback; },
   };

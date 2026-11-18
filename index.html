@@ -189,9 +189,9 @@
     <!-- ================= STATS ================= -->
     <section class="stats" aria-label="Highlights">
       <div class="wrap stats__grid">
-        <div><div class="stat__num">5M+</div><div class="stat__cap">YouTube views across official videos</div></div>
-        <div><div class="stat__num">2.6M+</div><div class="stat__cap">Digital streams across all platforms</div></div>
-        <div><div class="stat__num">200K</div><div class="stat__cap">Followers across FB / IG / TikTok</div></div>
+        <div><div class="stat__num" data-stat="youtube_views">5M+</div><div class="stat__cap">YouTube views across official videos</div></div>
+        <div><div class="stat__num" data-stat="streams_total">2.6M+</div><div class="stat__cap">Digital streams across all platforms</div></div>
+        <div><div class="stat__num" data-stat="social_followers">200K</div><div class="stat__cap">Followers across FB / IG / TikTok</div></div>
         <div><div class="stat__num">2&times;</div><div class="stat__cap">Back-to-back Best Pacific Group — PMA 2025 &amp; 2026</div></div>
       </div>
     </section>
@@ -555,7 +555,7 @@
       var form = document.getElementById('signup'), note = document.getElementById('signupNote');
       var CONSENT = 'By subscribing you agree to get emails from A.R.T about new music and shows. Unsubscribe anytime.';
       var live = function () { return window.ART_API && window.ART_API.ready; };
-      window.addEventListener('DOMContentLoaded', function () { if (live()) note.textContent = CONSENT; });
+      window.addEventListener('DOMContentLoaded', function () { if (live()) { note.textContent = CONSENT; window.ART_API.applySiteStats(); } });
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var email = form.email.value.trim();

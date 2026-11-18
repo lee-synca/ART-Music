@@ -123,7 +123,7 @@
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
     const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name === "booking" ? "bookings" : name;
     document.querySelectorAll(".tab").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
-    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, press: pressView, team: teamView };
+    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, press: pressView, stats: statsView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
@@ -744,6 +744,231 @@
       h("div", { class: "sendbar" }, h("button", { class: "btn btn--grad", onclick: trySave }, "Save changes"),
         h("button", { class: "btn btn--danger btn--sm", style: "margin-left:auto", onclick: () => confirmBox("Delete this booking?", "The enquiry, its notes and history will be removed for good. To keep a record, use Decline instead.", "Delete for good",
           async () => { try { await rpc("booking_delete", { p_id: id }); toast("Deleted"); location.hash = "#bookings"; } catch (e) { toast(friendly(e), true); } }) }, "Delete")));
+  }
+
+  // ================================================================ STATS
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const sv = (tag, attrs, ...kids) => { const el = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) if (v != null) el.setAttribute(k, v); kids.flat().forEach((c) => c != null && el.append(c.nodeType ? c : String(c))); return el; };
+  const compact = (n) => n == null ? "–" : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : nf(n);
+  const shortDay = (s) => day(s).toLocaleDateString("en-NZ", { day: "numeric", month: "short" });
+  // A y-axis that ends on a round number, with 3 or 4 steps.
+  function niceScale(max) {
+    if (max <= 0) return { top: 4, step: 1 };
+    const rough = max / 4, mag = Math.pow(10, Math.floor(Math.log10(rough))), n = rough / mag;
+    const step = Math.max(1, (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag);
+    return { top: Math.ceil(max / step) * step, step };
+  }
+  // Draws into `box` at its real pixel width, and again whenever that width changes,
+  // so text stays a readable size on a phone.
+  function responsive(box, draw) {
+    let last = 0;
+    const run = () => { const w = box.clientWidth; if (w && w !== last) { last = w; draw(w); } };
+    // Draw as soon as the box is on the page (it has no width before that), and again on
+    // any size change. The timers cover browsers that hold back resize notices for a
+    // tab that isn't being painted.
+    new ResizeObserver(run).observe(box); window.addEventListener("resize", run);
+    run(); setTimeout(run, 0); setTimeout(run, 300);
+  }
+  function tooltipFor(box) {
+    const tip = h("div", { class: "viz-tip", role: "status" }); box.append(tip);
+    return {
+      show(x, y, ...kids) { tip.textContent = ""; tip.append(...kids.flat()); tip.style.display = "block";
+        const w = tip.offsetWidth, max = box.clientWidth; tip.style.left = Math.max(0, Math.min(max - w, x - w / 2)) + "px"; tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + "px"; },
+      hide() { tip.style.display = "none"; },
+    };
+  }
+  const tableView = (headers, rows) => h("details", { class: "viz-table" }, h("summary", null, "Show as a table"),
+    h("div", { class: "tablewrap" }, h("table", null, h("thead", null, h("tr", null, headers.map((t, i) => h("th", { class: i ? "num" : "" }, t)))),
+      h("tbody", null, rows.map((r) => h("tr", null, r.map((c, i) => h("td", { class: i ? "num" : "" }, c))))))));
+
+  // One series over time: a line with a light wash under it.
+  function lineChart(points, label) {
+    const box = h("div", { class: "viz", role: "img", "aria-label": `${label}: ${nf(points[0].n)} on ${shortDay(points[0].d)}, ${nf(points[points.length - 1].n)} on ${shortDay(points[points.length - 1].d)}` });
+    responsive(box, (W) => {
+      box.textContent = "";
+      const H = 240, m = { l: 44, r: 54, t: 14, b: 28 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+      const { top, step } = niceScale(Math.max(...points.map((p) => p.n)));
+      const x = (i) => m.l + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw), y = (v) => m.t + ih - (v / top) * ih;
+      const svg = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}` });
+      for (let v = 0; v <= top; v += step) svg.append(sv("line", { x1: m.l, x2: m.l + iw, y1: y(v), y2: y(v), class: v === 0 ? "viz-axis" : "viz-grid" }), sv("text", { x: m.l - 8, y: y(v) + 4, class: "viz-tick", "text-anchor": "end" }, compact(v)));
+      const every = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(iw / 90))));
+      points.forEach((p, i) => { if (i % every === 0 && i < points.length - every / 2) svg.append(sv("text", { x: x(i), y: H - 8, class: "viz-tick", "text-anchor": i === 0 ? "start" : "middle" }, shortDay(p.d))); });
+      const path = points.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.n).toFixed(1)).join(" ");
+      svg.append(sv("path", { d: `${path} L ${x(points.length - 1)} ${y(0)} L ${x(0)} ${y(0)} Z`, class: "viz-area" }), sv("path", { d: path, class: "viz-line" }));
+      const lastP = points[points.length - 1];
+      svg.append(sv("circle", { cx: x(points.length - 1), cy: y(lastP.n), r: 5, class: "viz-dot" }), sv("text", { x: x(points.length - 1) + 10, y: y(lastP.n) + 4, class: "viz-endlabel" }, compact(lastP.n)));
+      const cross = sv("line", { y1: m.t, y2: m.t + ih, class: "viz-cross", visibility: "hidden" }), hot = sv("circle", { r: 5, class: "viz-dot", visibility: "hidden" });
+      svg.append(cross, hot); box.append(svg);
+      const tip = tooltipFor(box);
+      const move = (e) => {
+        const r = svg.getBoundingClientRect(), px = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+        const i = Math.max(0, Math.min(points.length - 1, Math.round(((px - m.l) / iw) * (points.length - 1)))), p = points[i];
+        cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+        hot.setAttribute("cx", x(i)); hot.setAttribute("cy", y(p.n)); hot.setAttribute("visibility", "visible");
+        tip.show(x(i), y(p.n), h("b", null, nf(p.n)), " " + label.toLowerCase(), h("div", { class: "viz-tip__sub" }, fmtDay(p.d)));
+      };
+      const out = () => { cross.setAttribute("visibility", "hidden"); hot.setAttribute("visibility", "hidden"); tip.hide(); };
+      svg.addEventListener("mousemove", move); svg.addEventListener("touchstart", move, { passive: true }); svg.addEventListener("touchmove", move, { passive: true }); svg.addEventListener("mouseleave", out);
+    });
+    return box;
+  }
+
+  // Parts of a whole per period: stacked columns. Colours are fixed per series (they
+  // were checked for colour-blind separation), never reassigned by rank.
+  const SERIES = [["website", "Website", "#2a78d6"], ["qr", "QR drops", "#eb6834"], ["import", "Imported", "#1baf7a"]];
+  function stackedColumns(weeks) {
+    const box = h("div", { class: "viz", role: "img", "aria-label": "New fans each week, by how they joined. Use the table below for exact numbers." });
+    responsive(box, (W) => {
+      box.textContent = "";
+      const H = 240, m = { l: 44, r: 12, t: 14, b: 28 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+      const total = (w) => SERIES.reduce((s, [k]) => s + w[k], 0), { top, step } = niceScale(Math.max(1, ...weeks.map(total)));
+      const band = iw / weeks.length, bw = Math.max(3, Math.min(24, band - 4)), y = (v) => m.t + ih - (v / top) * ih;
+      const svg = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}` });
+      for (let v = 0; v <= top; v += step) svg.append(sv("line", { x1: m.l, x2: m.l + iw, y1: y(v), y2: y(v), class: v === 0 ? "viz-axis" : "viz-grid" }), sv("text", { x: m.l - 8, y: y(v) + 4, class: "viz-tick", "text-anchor": "end" }, compact(v)));
+      const every = Math.max(1, Math.ceil(weeks.length / Math.max(2, Math.floor(iw / 80))));
+      const tip = tooltipFor(box);
+      weeks.forEach((w, i) => {
+        const cx = m.l + band * i + band / 2, x0 = cx - bw / 2; let base = 0;
+        const parts = SERIES.filter(([k]) => w[k] > 0), g = sv("g", { class: "viz-col" });
+        parts.forEach(([k, , color], pi) => {
+          const y1 = y(base), y0 = y(base + w[k]); base += w[k];
+          // 2px gap between segments; only the top segment gets rounded corners
+          const hgt = Math.max(1, y1 - y0 - (pi < parts.length - 1 ? 2 : 0)), topY = y1 - hgt, r = pi === parts.length - 1 ? Math.min(4, bw / 2, hgt) : 0;
+          g.append(sv("path", { fill: color, d: `M${x0} ${y1} V${topY + r} Q${x0} ${topY} ${x0 + r} ${topY} H${x0 + bw - r} Q${x0 + bw} ${topY} ${x0 + bw} ${topY + r} V${y1} Z` }));
+        });
+        // a full-height, full-band hit area so thin or empty columns are still easy to point at
+        const hit = sv("rect", { x: m.l + band * i, y: m.t, width: band, height: ih, fill: "transparent" });
+        const showTip = () => { g.classList.add("is-hot"); tip.show(cx, y(total(w)), h("b", null, "Week of " + shortDay(w.w)),
+          SERIES.map(([k, name, color]) => h("div", { class: "viz-tip__row" }, h("span", { class: "viz-swatch", style: "background:" + color }), name, h("b", null, nf(w[k])))),
+          h("div", { class: "viz-tip__row viz-tip__total" }, "Total", h("b", null, nf(total(w))))); };
+        hit.addEventListener("mouseenter", showTip); hit.addEventListener("touchstart", showTip, { passive: true });
+        hit.addEventListener("mouseleave", () => { g.classList.remove("is-hot"); tip.hide(); });
+        svg.append(g, hit);
+        if (i % every === 0) svg.append(sv("text", { x: cx, y: H - 8, class: "viz-tick", "text-anchor": "middle" }, shortDay(w.w)));
+      });
+      box.append(svg);
+    });
+    return box;
+  }
+  function sparkline(points) {
+    if (points.length < 2) return null;
+    const W = 120, H = 32, vs = points.map((p) => p.v), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+    const x = (i) => 3 + (i / (points.length - 1)) * (W - 6), y = (v) => H - 4 - ((v - lo) / span) * (H - 8);
+    return sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "viz-spark", "aria-hidden": "true" },
+      sv("path", { d: points.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.v).toFixed(1)).join(" "), class: "viz-sparkline" }),
+      sv("circle", { cx: x(points.length - 1), cy: y(vs[vs.length - 1]), r: 3, class: "viz-sparkdot" }));
+  }
+  // Up-is-good unless told otherwise; the arrow and words carry the meaning, not colour alone.
+  function delta(now, before, upIsGood = true, since = "") {
+    if (before == null || (now === 0 && before === 0)) return h("span", { class: "delta" }, "No earlier period to compare");
+    const diff = now - before, up = diff > 0, good = diff === 0 ? null : up === upIsGood;
+    return h("span", { class: "delta" + (good == null ? "" : good ? " delta--good" : " delta--bad") }, diff === 0 ? "No change" : `${up ? "▲" : "▼"} ${nf(Math.abs(diff))} ${since ? (up ? "up " : "down ") + since : (up ? "more" : "fewer") + " than the period before"}`);
+  }
+
+  const METRICS = [
+    ["youtube_views", "YouTube views", "On the homepage · fetched automatically once connected"],
+    ["streams_total", "Total streams, all services", "On the homepage · typed in"],
+    ["social_followers", "Social followers (FB + IG + TikTok)", "On the homepage · typed in"],
+    ["spotify_monthly_listeners", "Spotify monthly listeners", "Typed in"],
+    ["spotify_followers", "Spotify followers", "Fetched automatically once connected"],
+    ["youtube_subscribers", "YouTube subscribers", "Fetched automatically once connected"],
+    ["instagram_followers", "Instagram followers", "Typed in"], ["tiktok_followers", "TikTok followers", "Typed in"], ["facebook_followers", "Facebook followers", "Typed in"],
+  ];
+  const statsState = { tab: "overview", days: 90 };
+
+  async function statsView() {
+    const seg = (t, label) => h("button", { class: "seg" + (statsState.tab === t ? " seg--on" : ""), "aria-pressed": String(statsState.tab === t), onclick: () => { statsState.tab = t; statsView(); } }, label);
+    const tabs = h("div", { class: "segs", role: "group", "aria-label": "Which stats" }, seg("overview", "Overview"), seg("public", "Public numbers"), seg("map", "Fan map"));
+    if (statsState.tab === "public") return publicNumbers(tabs);
+    if (statsState.tab === "map") return fanMap(tabs);
+
+    const d = await rpc("stats_overview", { p_days: statsState.days });
+    const period = h("select", { id: "stDays", class: "select--sm", "aria-label": "Time period" }, [[30, "Last 30 days"], [90, "Last 90 days"], [365, "Last 12 months"]].map(([v, t]) => h("option", { value: v }, t)));
+    period.value = statsState.days; period.addEventListener("change", () => { statsState.days = Number(period.value); statsView(); });
+    const t = d.tiles, statTile = (label, pair, upIsGood) => h("div", { class: "tile" }, h("div", { class: "tile__cap" }, label), h("div", { class: "tile__num" }, nf(pair[0])), delta(pair[0], pair[1], upIsGood));
+    const anyNew = d.new_by_week.some((w) => w.website + w.qr + w.import > 0);
+    show(head("Stats", period), tabs,
+      DEV && h("div", { class: "banner" }, h("b", null, "Test mode. "), "These numbers come from invented demo data."),
+      h("div", { class: "tiles tiles--5" },
+        h("div", { class: "tile" }, h("div", { class: "tile__cap" }, "Fans on the list"), h("div", { class: "tile__num" }, nf(t.fans_total)), h("span", { class: "delta" }, "Subscribed right now")),
+        statTile("New fans", t.new_fans), statTile("QR signups", t.qr_signups), statTile("Smart link clicks", t.link_clicks), statTile("Unsubscribes", t.unsubscribes, false)),
+      h("section", { class: "panel" }, h("h2", null, "Fans who have joined the list"),
+        h("p", { class: "muted", style: "margin:-8px 0 12px" }, `Everyone who had signed up by each day, ${shortDay(d.from)} to ${shortDay(d.to)}. It includes people who later unsubscribed.`),
+        lineChart(d.fans_by_day, "Fans joined"),
+        tableView(["Day", "Fans joined so far"], d.fans_by_day.filter((_, i, a) => i % Math.ceil(a.length / 15) === 0 || i === a.length - 1).map((p) => [fmtDay(p.d), nf(p.n)]))),
+      h("section", { class: "panel" }, h("h2", null, "New fans each week, by how they joined"),
+        h("div", { class: "viz-legend" }, SERIES.map(([, name, color]) => h("span", null, h("span", { class: "viz-swatch", style: "background:" + color }), name))),
+        anyNew ? stackedColumns(d.new_by_week) : h("p", { class: "muted", style: "padding:24px 0" }, "Nobody joined in this period."),
+        tableView(["Week of", "Website", "QR drops", "Imported", "Total"], d.new_by_week.map((w) => [shortDay(w.w), nf(w.website), nf(w.qr), nf(w.import), nf(w.website + w.qr + w.import)]))));
+  }
+
+  async function publicNumbers(tabs) {
+    const m = await rpc("stats_metrics");
+    const metric = h("select", { id: "spMetric" }, METRICS.map(([k, name]) => h("option", { value: k }, name)));
+    const value = h("input", { id: "spValue", type: "text", inputmode: "numeric", placeholder: "e.g. 5,200,000" });
+    const when = h("input", { id: "spDate", type: "date" });
+    const save = async () => {
+      const n = Number(value.value.replace(/[,\s]/g, ""));
+      if (!value.value.trim() || !Number.isFinite(n) || n < 0 || !Number.isInteger(n)) { toast("Enter a whole number, like 5200000.", true); return; }
+      try { await rpc("stat_point_save", { p_metric: metric.value, p_value: n, p_date: when.value || null }); toast("Saved"); statsView(); } catch (e) { toast(friendly(e), true); }
+    };
+    show(head("Stats"), tabs,
+      DEV && h("div", { class: "banner" }, h("b", null, "Test mode. "), "These figures are invented."),
+      h("div", { class: "metrics" }, METRICS.map(([k, name, how]) => {
+        const info = m[k], latest = info && info.latest;
+        return h("div", { class: "tile" }, h("div", { class: "tile__cap" }, name),
+          h("div", { class: "metric__row" }, h("div", { class: "tile__num" }, latest ? compact(latest.value) : "–"), info ? sparkline(info.points) : null),
+          latest ? [h("div", { class: "muted", style: "font-size:13px" }, `${nf(latest.value)} on ${fmtDay(latest.taken_on)}`),
+            info.before ? delta(latest.value, info.before.value, true, "since " + shortDay(info.before.taken_on)) : h("span", { class: "delta" }, "No earlier figure to compare")]
+            : h("span", { class: "delta" }, "Not entered yet"),
+          h("div", { class: "hint" }, how));
+      })),
+      me.manager && h("section", { class: "panel" }, h("h2", null, "Enter a number"),
+        h("p", { class: "muted", style: "margin:-8px 0 12px" }, "Type the current figure from each service's own stats page. Entering one a month is enough to build up the trend. The three marked “on the homepage” update the public site."),
+        h("div", { class: "grid3" }, field("Which number", metric), field("Value", value), field("As of", when, "Leave blank for today.")),
+        h("div", { class: "form__actions" }, h("button", { class: "btn btn--ink", onclick: save }, "Save"))));
+  }
+
+  // Approximate centres of towns and cities, for placing dots. Anything not listed
+  // still appears in the table beside the map.
+  const PLACES = { wellington: [-41.29, 174.78], porirua: [-41.13, 174.84], "lower hutt": [-41.21, 174.9], "upper hutt": [-41.12, 175.07], kapiti: [-40.9, 175.0], paraparaumu: [-40.91, 175.0],
+    auckland: [-36.85, 174.76], manukau: [-36.99, 174.88], "south auckland": [-37.0, 174.87], "west auckland": [-36.88, 174.63], "north shore": [-36.8, 174.75], otara: [-36.96, 174.87], mangere: [-36.97, 174.8],
+    hamilton: [-37.79, 175.28], tauranga: [-37.69, 176.17], "mount maunganui": [-37.64, 176.19], rotorua: [-38.14, 176.25], taupo: [-38.69, 176.07], whangarei: [-35.73, 174.32], gisborne: [-38.66, 178.02],
+    napier: [-39.49, 176.92], hastings: [-39.64, 176.84], "new plymouth": [-39.06, 174.08], whanganui: [-39.93, 175.05], "palmerston north": [-40.35, 175.61], levin: [-40.62, 175.28], masterton: [-40.95, 175.66],
+    nelson: [-41.27, 173.28], blenheim: [-41.51, 173.95], christchurch: [-43.53, 172.64], timaru: [-44.4, 171.25], dunedin: [-45.87, 170.5], queenstown: [-45.03, 168.66], invercargill: [-46.41, 168.35], tokoroa: [-38.22, 175.87],
+    sydney: [-33.87, 151.21], melbourne: [-37.81, 144.96], brisbane: [-27.47, 153.03], "gold coast": [-28.02, 153.4], perth: [-31.95, 115.86],
+    apia: [-13.83, -171.77], "nuku'alofa": [-21.14, -175.2], nukualofa: [-21.14, -175.2], suva: [-18.14, 178.44], honolulu: [21.31, -157.86], "los angeles": [34.05, -118.24] };
+  let leafletLoading = null;
+  const loadLeaflet = () => leafletLoading || (leafletLoading = new Promise((resolve, reject) => {
+    if (window.L) return resolve();
+    document.head.append(h("link", { rel: "stylesheet", href: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" }));
+    const s = h("script", { src: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" }); s.onload = resolve; s.onerror = () => { leafletLoading = null; reject(new Error("map")); };
+    document.head.append(s);
+  }));
+
+  async function fanMap(tabs) {
+    const d = await rpc("fans_by_city");
+    const placed = d.cities.filter((c) => PLACES[c.key]), missing = d.cities.filter((c) => !PLACES[c.key]);
+    const mapBox = h("div", { class: "fanmap", role: "img", "aria-label": "Map of fans by town. The same numbers are in the table below." });
+    show(head("Stats"), tabs,
+      DEV && h("div", { class: "banner" }, h("b", null, "Test mode. "), "These fans are invented."),
+      h("section", { class: "panel" }, h("h2", null, "Where the fans are"),
+        h("p", { class: "muted", style: "margin:-8px 0 12px" }, `${nf(d.placed)} subscribed fans gave a town. ${nf(d.unplaced)} didn't, so they aren't counted here. Bigger dots mean more fans.`),
+        d.cities.length ? mapBox : h("p", { class: "muted" }, "No fans have given a town yet. The QR signup page asks for one."),
+        missing.length ? h("p", { class: "hint", style: "margin-top:10px" }, "Not on the map (town not recognised): " + missing.slice(0, 12).map((c) => `${c.city} (${nf(c.fans)})`).join(", ") + (missing.length > 12 ? "…" : "") + ". They're still in the table.") : null),
+      d.cities.length ? h("section", { class: "panel" }, h("h2", null, "Towns, by number of fans"),
+        h("div", { class: "tablewrap" }, h("table", null, h("thead", null, h("tr", null, h("th", null, "Town"), h("th", { class: "num" }, "Fans"), h("th", { class: "num" }, "From QR drops"), h("th", { class: "num" }, "Share"))),
+          h("tbody", null, d.cities.map((c) => h("tr", null, h("td", { class: "strong" }, c.city), h("td", { class: "num" }, nf(c.fans)), h("td", { class: "num" }, nf(c.qr_signups)), h("td", { class: "num" }, pct(c.fans, d.placed)))))))) : null);
+    if (!placed.length) { if (d.cities.length) mapBox.replaceWith(h("p", { class: "muted" }, "None of these towns could be placed on the map. See the table below.")); return; }
+    try {
+      await loadLeaflet();
+      const map = window.L.map(mapBox, { scrollWheelZoom: false, attributionControl: true });
+      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 12, attribution: "© OpenStreetMap contributors" }).addTo(map);
+      const top = Math.max(...placed.map((c) => c.fans));
+      const marks = placed.map((c) => window.L.circleMarker(PLACES[c.key], { radius: 7 + 20 * Math.sqrt(c.fans / top), color: "#fff", weight: 2, fillColor: "#e8367d", fillOpacity: 0.75 })
+        .bindTooltip(`<b>${c.city.replace(/[<&]/g, "")}</b><br>${nf(c.fans)} ${c.fans === 1 ? "fan" : "fans"}` + (c.qr_signups ? ` · ${nf(c.qr_signups)} from QR drops` : "")).addTo(map));
+      map.fitBounds(window.L.featureGroup(marks).getBounds().pad(0.25), { maxZoom: 8 });
+    } catch (_) { mapBox.replaceWith(h("p", { class: "muted" }, "The map couldn't load (it needs an internet connection). The table below has the same numbers.")); }
   }
 
   // ================================================================ PRESS KIT
