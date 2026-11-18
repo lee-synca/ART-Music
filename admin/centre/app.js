@@ -123,7 +123,7 @@
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
     const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name;
     document.querySelectorAll(".tab").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
-    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, team: teamView };
+    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
@@ -531,6 +531,91 @@
     });
     wrap.append(h("p", { class: "preview__foot" }, "A.R.T · IKON Music, Wellington, Aotearoa New Zealand · Unsubscribe"));
     return wrap;
+  }
+
+  // ================================================================ REEL RADAR
+  const radarState = { account: "", days: 90, sort: "breakout" };
+  const short = (n) => n == null ? "hidden" : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + "K" : String(n);
+  const DAYS = ["", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+  const times = (m) => (m == null ? "" : Number(m).toFixed(1).replace(/\.0$/, "") + "×");
+
+  // Turns the pattern numbers into plain sentences. A group needs a few reels before
+  // it's worth mentioning, otherwise one lucky reel would look like a rule.
+  function patternLines(p) {
+    const out = [], MIN = 3;
+    const best = (rows) => rows.filter((r) => r.reels >= MIN).sort((a, b) => b.avg_multiple - a.avg_multiple);
+    const d = best(p.by_day), t = best(p.by_time), c = best(p.by_caption);
+    if (d.length > 1 && d[0].avg_multiple >= d[d.length - 1].avg_multiple * 1.2)
+      out.push(["Best day", `${DAYS[d[0].dow]} do best (${times(d[0].avg_multiple)} usual views across ${d[0].reels} reels); ${DAYS[d[d.length - 1].dow]} do worst (${times(d[d.length - 1].avg_multiple)}).`]);
+    if (t.length > 1 && t[0].avg_multiple >= t[t.length - 1].avg_multiple * 1.15)
+      out.push(["Best time", `Reels posted in the ${t[0].band} (NZ time) average ${times(t[0].avg_multiple)} usual views, against ${times(t[t.length - 1].avg_multiple)} in the ${t[t.length - 1].band}.`]);
+    if (c.length > 1 && c[0].avg_multiple >= c[c.length - 1].avg_multiple * 1.15) {
+      const what = { short: "Short captions (under 80 characters)", medium: "Medium captions (a sentence or two)", long: "Long captions (a story)" };
+      out.push(["Captions", `${what[c[0].bucket]} do best at ${times(c[0].avg_multiple)}; ${what[c[c.length - 1].bucket].toLowerCase()} do worst at ${times(c[c.length - 1].avg_multiple)}.`]);
+    }
+    const tags = p.hashtags.filter((x) => x.uses >= MIN && x.avg_multiple >= 1.1).slice(0, 4);
+    if (tags.length) out.push(["Hashtags", "Tags on better-than-usual reels: " + tags.map((x) => `#${x.tag} (${times(x.avg_multiple)}, ${x.uses} reels)`).join(", ") + "."]);
+    out.push(["Pace", `About ${p.per_week} reels a week per account. ${p.breakouts} of ${p.reels} reels were breakouts (at least 2× the account's usual views).`]);
+    return out;
+  }
+
+  async function radarView() {
+    const accounts = await rpc("radar_accounts_list");
+    const acct = h("select", { id: "rAcct", "aria-label": "Which account" }, h("option", { value: "" }, "All accounts"), accounts.map((a) => h("option", { value: a.id }, "@" + a.username)));
+    acct.value = accounts.some((a) => a.id === radarState.account) ? radarState.account : (radarState.account = "");
+    const days = h("select", { id: "rDays", "aria-label": "Time period" }, [[30, "Last 30 days"], [90, "Last 90 days"], [365, "Last 12 months"]].map(([v, t]) => h("option", { value: v }, t)));
+    days.value = radarState.days;
+    const sort = h("select", { id: "rSort", "aria-label": "Sort by" }, [["breakout", "Biggest breakouts"], ["views", "Most views"], ["recent", "Newest"]].map(([v, t]) => h("option", { value: v }, t)));
+    sort.value = radarState.sort;
+    const results = h("div"), patterns = h("div");
+
+    async function load() {
+      const args = { p_account_id: radarState.account || null, p_days: Number(radarState.days) };
+      const [reels, pat] = await Promise.all([rpc("radar_reels", { ...args, p_sort: radarState.sort, p_limit: 30 }), rpc("radar_patterns", args)]);
+      patterns.textContent = ""; results.textContent = "";
+      if (!reels.length) { results.append(h("div", { class: "panel empty" }, accounts.length ? "No reels in this period yet. Press “Check now” to fetch them." : "Add an artist to the watchlist to get started.")); return; }
+      patterns.append(h("section", { class: "panel" }, h("h2", null, "What the better reels have in common"),
+        pat.reels < 8 ? h("p", { class: "muted" }, "Not enough reels yet to see patterns. They'll appear after a few more are tracked.")
+          : patternLines(pat).map(([k, v]) => h("div", { class: "row" }, h("div", { class: "row__main" }, h("div", { class: "label2" }, k), h("div", null, v)))),
+        h("p", { class: "hint", style: "margin-top:12px" }, "These are tendencies in the numbers, not rules. Views include paid (boosted) views, so a promoted reel can look like a hit.")));
+      results.append(h("div", { class: "reels" }, reels.map((r) => h("article", { class: "reel" },
+        h("div", { class: "reel__top" },
+          h("span", { class: "strong" }, "@" + r.username), h("span", { class: "muted" }, fmtDate(r.posted_at)),
+          r.multiple != null && h("span", { class: "tag " + (r.multiple >= 2 ? "tag--live" : r.multiple >= 1 ? "tag--released" : "") }, times(r.multiple) + " usual")),
+        h("p", { class: "reel__cap" }, r.caption || "(no caption)"),
+        h("div", { class: "reel__stats" },
+          h("div", null, h("b", null, short(r.views)), "views"), h("div", null, h("b", null, short(r.likes)), "likes"), h("div", null, h("b", null, short(r.comments)), "comments"),
+          r.permalink && h("a", { class: "btn btn--soft btn--sm", href: r.permalink, target: "_blank", rel: "noopener", "aria-label": `Open @${r.username}'s reel from ${fmtDate(r.posted_at)} on Instagram` }, "Open reel"))))));
+    }
+    acct.addEventListener("change", () => { radarState.account = acct.value; load(); });
+    days.addEventListener("change", () => { radarState.days = days.value; load(); });
+    sort.addEventListener("change", () => { radarState.sort = sort.value; load(); });
+
+    const name = h("input", { id: "rNew", type: "text", maxlength: "80", placeholder: "Instagram username, e.g. @artistname", "aria-label": "Instagram username to add" });
+    const add = async () => { try { await rpc("radar_account_add", { p_username: name.value }); toast("Added. Fetching their reels…"); await check(true); } catch (e) { toast(friendly(e), true); } };
+    name.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
+    const check = async (quiet) => {
+      try { const r = await call("/functions/v1/radar-refresh", { headers: { "Content-Type": "application/json" }, body: "{}" }); if (!quiet) toast(`Checked ${nf(r.checked)} ${r.checked === 1 ? "account" : "accounts"}`); }
+      catch (e) { toast(e.status === 503 ? "Instagram isn't connected yet." : "Couldn't reach Instagram. Try again shortly.", true); }
+      radarView();
+    };
+
+    show(head("Reel Radar", h("button", { class: "btn btn--soft btn--sm", onclick: () => check(false) }, "Check now")),
+      DEV && h("div", { class: "banner" }, h("b", null, "Test mode. "), "These reels and numbers are invented so you can try the screen. Real figures appear once A.R.T's Instagram is connected."),
+      h("section", { class: "panel" }, h("h2", null, "Watchlist"),
+        accounts.length ? accounts.map((a) => h("div", { class: "row" },
+          h("div", { class: "row__main" }, h("div", { class: "strong" }, "@" + a.username + (a.display_name ? " · " + a.display_name : "")),
+            h("div", { class: "muted" }, a.last_error ? "Couldn't fetch: " + a.last_error
+              : a.last_checked_at ? `${short(a.followers)} followers · ${nf(a.reels)} reels tracked · usually ${short(a.typical_views == null ? null : Math.round(a.typical_views))} views a reel` : "Not checked yet")),
+          h("div", { class: "row__side" }, me.manager && h("button", { class: "btn btn--soft btn--sm", "aria-label": "Remove @" + a.username,
+            onclick: () => confirmBox(`Stop watching @${a.username}?`, "Their tracked reels and history will be removed from the radar.", "Remove",
+              async () => { try { await rpc("radar_account_remove", { p_id: a.id }); toast("Removed"); radarView(); } catch (e) { toast(friendly(e), true); } }) }, "Remove"))))
+          : h("p", { class: "muted" }, "Nobody on the watchlist yet."),
+        me.manager && h("div", { class: "addrow" }, name, h("button", { class: "btn btn--ink", onclick: add }, "Add to watchlist")),
+        h("p", { class: "hint", style: "margin-top:10px" }, "Works for professional (business or creator) accounts. Add A.R.T's own account too, to compare.")),
+      h("div", { class: "toolbar toolbar--3" }, acct, days, sort),
+      patterns, results);
+    await load();
   }
 
   // ================================================================ TEAM

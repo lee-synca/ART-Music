@@ -121,6 +121,19 @@ tr.click:hover td{background:#fbf8f5}
 .sendbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;position:sticky;bottom:0;background:rgba(250,246,242,.95);backdrop-filter:blur(8px);padding:14px 0;border-top:1px solid var(--line)}
 @media (max-width:760px){.compose{grid-template-columns:1fr}}
 
+.banner{background:rgba(154,91,0,.1);border:1px solid rgba(154,91,0,.3);color:#5e3800;border-radius:14px;padding:12px 16px;font-size:14px;margin-bottom:16px}
+.toolbar--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.label2{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:2px}
+.reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.reel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.reel__top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.reel__top .tag{margin-left:auto}
+.reel__cap{font-size:14.5px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;flex:1}
+.reel__stats{display:flex;align-items:flex-end;gap:18px;font-size:13px;color:var(--ink2)}
+.reel__stats b{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}
+.reel__stats .btn{margin-left:auto}
+@media (max-width:760px){.toolbar--3{grid-template-columns:1fr}}
+
 dialog{border:0;border-radius:22px;padding:0;width:min(520px,calc(100vw - 24px));box-shadow:0 40px 100px -30px rgba(23,18,26,.5)}
 dialog::backdrop{background:rgba(23,18,26,.45)}
 #dialogBody{padding:26px}
