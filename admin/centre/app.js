@@ -279,27 +279,34 @@
   }
 
   // ================================================================ FANS
-  const fanState = { search: "", status: "", page: 0 };
+  const fanState = { search: "", status: "", tag: "", page: 0 };
+  const chip = (t, onRemove) => h("span", { class: "chip" }, t, onRemove && h("button", { class: "chip__x", type: "button", "aria-label": "Remove the tag " + t, onclick: onRemove }, "×"));
   const PAGE = 50;
   async function fansView() {
     const search = h("input", { id: "fanSearch", type: "search", placeholder: "Search email, name or town", value: fanState.search, "aria-label": "Search fans" });
     const status = h("select", { id: "fanStatus", "aria-label": "Filter by status" },
       [["", "Everyone"], ["subscribed", "Subscribed"], ["unsubscribed", "Unsubscribed"], ["bounced", "Bounced"]].map(([v, t]) => h("option", { value: v }, t)));
     status.value = fanState.status;
+    const tags = await rpc("tags_list");
+    if (fanState.tag && !tags.some((t) => t.tag === fanState.tag)) fanState.tag = "";
+    const tagSel = h("select", { id: "fanTag", "aria-label": "Filter by tag" }, h("option", { value: "" }, "Any tag"), tags.map((t) => h("option", { value: t.tag }, `${t.tag} (${nf(t.fans)})`)));
+    tagSel.value = fanState.tag;
+    tagSel.addEventListener("change", () => { fanState.tag = tagSel.value; fanState.page = 0; load(); });
     const list = h("div");
     let timer;
     search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { fanState.search = search.value; fanState.page = 0; load(); }, 250); });
     status.addEventListener("change", () => { fanState.status = status.value; fanState.page = 0; load(); });
 
     async function load() {
-      const d = await rpc("fans_list", { p_search: fanState.search, p_status: fanState.status, p_limit: PAGE, p_offset: fanState.page * PAGE });
+      const d = await rpc("fans_list", { p_search: fanState.search, p_status: fanState.status, p_tag: fanState.tag || null, p_limit: PAGE, p_offset: fanState.page * PAGE });
       list.textContent = "";
-      if (!d.rows.length) { list.append(h("div", { class: "tablewrap" }, h("div", { class: "empty" }, fanState.search || fanState.status ? "Nobody matches that search." : "No fans yet."))); return; }
+      if (!d.rows.length) { list.append(h("div", { class: "tablewrap" }, h("div", { class: "empty" }, fanState.search || fanState.status || fanState.tag ? "Nobody matches that search." : "No fans yet."))); return; }
       list.append(
         h("div", { class: "tablewrap" }, h("table", null,
-          h("thead", null, h("tr", null, ["Email", "Name", "Town", "Joined via", "Joined", "Status"].map((t) => h("th", null, t)))),
+          h("thead", null, h("tr", null, ["Email", "Name", "Town", "Tags", "Joined via", "Joined", "Status"].map((t) => h("th", null, t)))),
           h("tbody", null, d.rows.map((f) => h("tr", { class: "click", onclick: (e) => { if (!e.target.closest("a")) location.hash = "#fan/" + f.id; } },
             h("td", { class: "strong" }, h("a", { class: "plainlink", href: "#fan/" + f.id }, f.email)), h("td", null, f.first_name || ""), h("td", null, f.city || ""),
+            h("td", null, h("div", { class: "chips" }, (f.tags || []).map((t) => chip(t)))),
             h("td", null, sourceLabel(f.consent_source)), h("td", null, fmtDate(f.created_at)),
             h("td", null, h("span", { class: "tag tag--" + f.status }, f.status))))))),
         h("div", { class: "pager" },
@@ -314,7 +321,7 @@
         h("button", { class: "btn btn--ink btn--sm", onclick: () => addFans(load) }, "Add or import"),
         h("button", { class: "btn btn--soft btn--sm", onclick: exportFans }, "Export"),
       ]),
-      h("div", { class: "toolbar" }, search, status), list);
+      h("div", { class: "toolbar toolbar--fans" }, search, status, tagSel), list);
     await load();
   }
 
@@ -323,9 +330,13 @@
   const mailStatus = (m) => m.clicked_at ? ["Clicked", "tag--live"] : m.opened_at ? ["Opened", "tag--released"] : m.status === "bounced" ? ["Bounced", "tag--bounced"] : m.status === "complained" ? ["Marked as spam", "tag--complained"]
     : m.status === "failed" ? ["Not sent", "tag--bounced"] : m.status === "queued" ? ["Waiting to send", ""] : ["Sent", ""];
   async function fanView(id) {
-    const data = await rpc("fan_get", { p_id: id });
+    const [data, allTags] = await Promise.all([rpc("fan_get", { p_id: id }), rpc("tags_list")]);
     if (!data) { show(h("a", { class: "back", href: "#fans" }, "← All fans"), h("div", { class: "panel" }, "That fan is no longer on the list.")); return; }
     const f = data.fan, ro = !me.manager, reload = () => fanView(id);
+    const newTag = h("input", { id: "fTag", type: "text", maxlength: "40", placeholder: "e.g. street team", "aria-label": "New tag", list: "fTagList", autocomplete: "off" });
+    const addTag = async () => { try { await rpc("fan_tag_add", { p_fan_id: id, p_tag: newTag.value }); toast("Tag added"); reload(); } catch (e) { toast(friendly(e), true); } };
+    const dropTag = async (t) => { try { await rpc("fan_tag_remove", { p_fan_id: id, p_tag: t }); toast("Tag removed"); reload(); } catch (e) { toast(friendly(e), true); } };
+    newTag.addEventListener("keydown", (e) => { if (e.key === "Enter") addTag(); });
     const name = h("input", { id: "fName", type: "text", value: f.first_name || "", maxlength: "80", disabled: ro });
     const city = h("input", { id: "fCity", type: "text", value: f.city || "", maxlength: "80", disabled: ro });
     const notes = h("textarea", { id: "fNotes", maxlength: "2000", disabled: ro, placeholder: ro ? "" : "Anything worth remembering about this fan." }); notes.value = f.notes || "";
@@ -360,6 +371,11 @@
             line("Email confirmed", f.confirmed_at ? "Yes, they opened a link we emailed on " + fmtDate(f.confirmed_at) : "Not yet. This happens the first time they open an early-listen link."),
             h("p", { class: "hint", style: "margin-top:10px" }, "Kept as proof that this person asked to hear from A.R.T."))),
         h("div", null,
+          h("section", { class: "panel" }, h("h2", null, "Tags"),
+            data.tags.length ? h("div", { class: "chips" }, data.tags.map((t) => chip(t, ro ? null : () => dropTag(t)))) : h("p", { class: "muted" }, "No tags yet."),
+            !ro && [h("div", { class: "addrow" }, newTag, h("button", { class: "btn btn--ink", type: "button", onclick: addTag }, "Add tag")),
+              h("datalist", { id: "fTagList" }, allTags.filter((t) => !data.tags.includes(t.tag)).map((t) => h("option", { value: t.tag }))),
+              h("p", { class: "hint" }, "Tags group fans however you like. You can email everyone with a tag from the Email screen.")]),
           h("section", { class: "panel" }, h("h2", null, "QR drops scanned"),
             data.drops.length ? data.drops.map((d) => line(h("a", { href: "#drop/" + d.drop_id }, d.title), [d.placement, d.city].filter(Boolean).join(" · "), h("span", { class: "muted" }, fmtDate(d.created_at))))
               : h("p", { class: "muted" }, "None yet.")),
@@ -415,10 +431,10 @@
   }
   async function exportFans() {
     try {
-      const d = await rpc("fans_list", { p_search: fanState.search, p_status: fanState.status, p_limit: 5000, p_offset: 0 });
+      const d = await rpc("fans_list", { p_search: fanState.search, p_status: fanState.status, p_tag: fanState.tag || null, p_limit: 5000, p_offset: 0 });
       const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-      const csv = ["email,first_name,city,status,joined_via,joined"].concat(d.rows.map((f) =>
-        [f.email, f.first_name, f.city, f.status, f.consent_source, (f.created_at || "").slice(0, 10)].map(q).join(","))).join("\r\n");
+      const csv = ["email,first_name,city,status,joined_via,joined,tags"].concat(d.rows.map((f) =>
+        [f.email, f.first_name, f.city, f.status, f.consent_source, (f.created_at || "").slice(0, 10), (f.tags || []).join("; ")].map(q).join(","))).join("\r\n");
       download(new Blob(["﻿" + csv], { type: "text/csv" }), "art-fans-" + new Date().toISOString().slice(0, 10) + ".csv");
       toast(`Exported ${nf(d.rows.length)} fans`);
     } catch (e) { toast(friendly(e), true); }
@@ -594,7 +610,7 @@
   }
 
   async function mailView(id) {
-    const [c, drops] = await Promise.all([rpc("campaign_get", { p_id: id }), rpc("drops_list")]);
+    const [c, drops, tags, audiences] = await Promise.all([rpc("campaign_get", { p_id: id }), rpc("drops_list"), rpc("tags_list"), rpc("audiences_list")]);
     if (!c) { show(h("a", { class: "back", href: "#email" }, "← All emails"), h("div", { class: "panel" }, "That email no longer exists.")); return; }
     const draft = c.status === "draft", ro = !me.manager || !draft;
     const seg = c.segment || {};
@@ -612,26 +628,53 @@
     const subject = h("input", { id: "mSubject", type: "text", value: c.subject, maxlength: "200", disabled: ro, placeholder: "New single out Thursday" });
     const body = h("textarea", { id: "mBody", maxlength: "20000", disabled: ro, style: "min-height:220px", placeholder: "Kia ora {{first_name}},\n\nWe've got something new for you…" });
     body.value = c.body;
-    const who = h("select", { id: "mWho", disabled: ro },
-      h("option", { value: "all" }, "Everyone on the list"), h("option", { value: "city" }, "Fans in a town or city"), h("option", { value: "drop" }, "Fans who scanned a QR drop"));
-    who.value = seg.drop_id ? "drop" : seg.city ? "city" : "all";
-    const city = h("input", { id: "mCity", type: "text", value: seg.city || "", maxlength: "80", placeholder: "e.g. Wellington", disabled: ro, "aria-label": "Town or city" });
-    const drop = h("select", { id: "mDrop", disabled: ro, "aria-label": "Which drop" }, drops.map((d) => h("option", { value: d.id }, d.title)));
-    if (seg.drop_id) drop.value = seg.drop_id;
+    // Who gets it: any mix of filters. Leave them all blank for everyone.
+    const city = h("input", { id: "mCity", type: "text", value: seg.city || "", maxlength: "80", placeholder: "Any town", disabled: ro });
+    const drop = h("select", { id: "mDrop", disabled: ro }, h("option", { value: "" }, "Doesn't matter"), drops.map((d) => h("option", { value: d.id }, d.title)));
+    drop.value = seg.drop_id || "";
+    const tagNames = tags.map((t) => t.tag); if (seg.tag && !tagNames.includes(seg.tag)) tagNames.push(seg.tag);
+    const tag = h("select", { id: "mTag", disabled: ro }, h("option", { value: "" }, "Doesn't matter"), tagNames.map((t) => h("option", { value: t }, t)));
+    tag.value = seg.tag || "";
+    const scanOpts = [2, 3, 5]; if (seg.min_drops && !scanOpts.includes(seg.min_drops)) scanOpts.push(seg.min_drops);
+    const minDrops = h("select", { id: "mScans", disabled: ro }, h("option", { value: "" }, "Doesn't matter"), scanOpts.sort((a, b) => a - b).map((n) => h("option", { value: n }, n === 1 ? "At least 1 QR drop" : `${n} or more QR drops`)));
+    minDrops.value = seg.min_drops || "";
+    const saved = h("select", { id: "mSaved", disabled: ro }, h("option", { value: "" }, "Choose…"), audiences.map((a) => h("option", { value: a.id }, `${a.name} (${nf(a.fans)})`)));
     const count = h("p", { class: "strong", role: "status", style: "margin-top:12px" });
     const preview = h("div", { class: "preview" });
     let audience = 0;
 
-    const segment = () => who.value === "city" ? { city: city.value } : who.value === "drop" ? { drop_id: drop.value } : {};
+    const segment = () => {
+      const s = {};
+      if (city.value.trim()) s.city = city.value.trim();
+      if (drop.value) s.drop_id = drop.value;
+      if (tag.value) s.tag = tag.value;
+      if (minDrops.value) s.min_drops = Number(minDrops.value);
+      return s;
+    };
+    const fill = (s) => { city.value = s.city || ""; drop.value = s.drop_id || ""; if (drop.value !== (s.drop_id || "")) drop.value = ""; tag.value = s.tag || ""; minDrops.value = s.min_drops || ""; };
+    saved.addEventListener("change", () => { const a = audiences.find((x) => x.id === saved.value); if (a) fill(a.segment); delBtn.classList.toggle("hide", !a); refresh(); });
+    const saveAudience = () => {
+      if (!Object.keys(segment()).length) { toast("Choose at least one filter first. “Everyone” doesn't need saving.", true); return; }
+      const nameIn = h("input", { id: "audName", type: "text", maxlength: "80", placeholder: "e.g. Wellington superfans" });
+      const out = h("div", { class: "note note--err", role: "status" });
+      const go = async () => { try { await save(); await rpc("audience_save", { p_id: null, p_name: nameIn.value, p_segment: segment() }); dlg.close(); toast("Audience saved"); mailView(id); } catch (e) { out.textContent = friendly(e); } };
+      nameIn.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      openDialog(h("h2", null, "Save this audience"), field("Name", nameIn, "It keeps the filters, not a fixed list, so new fans who match are included next time."), out,
+        h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", type: "button", onclick: go }, "Save audience"), h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Cancel")));
+      nameIn.focus();
+    };
+    const delBtn = h("button", { class: "btn btn--danger btn--sm hide", type: "button", onclick: () => { const a = audiences.find((x) => x.id === saved.value); if (!a) return;
+      confirmBox(`Delete the saved audience “${a.name}”?`, "No fans are removed. Emails already written keep their own filters.", "Delete audience",
+        async () => { try { await save(); await rpc("audience_delete", { p_id: a.id }); toast("Audience deleted"); mailView(id); } catch (e) { toast(friendly(e), true); } }); } }, "Delete saved audience");
     const refresh = async () => {
-      city.classList.toggle("hide", who.value !== "city"); drop.classList.toggle("hide", who.value !== "drop");
       preview.textContent = ""; preview.append(h("div", { class: "preview__subject" }, subject.value || "(no subject yet)"), previewBody(body.value, "Mele"));
       try { audience = await rpc("segment_count", { p_segment: segment() }); count.textContent = audience === 1 ? "This will go to 1 fan." : `This will go to ${nf(audience)} fans.`; }
       catch (_) { count.textContent = ""; }
     };
     let t; const soon = () => { clearTimeout(t); t = setTimeout(refresh, 250); };
-    [subject, body, city].forEach((el) => el.addEventListener("input", soon));
-    [who, drop].forEach((el) => el.addEventListener("change", refresh));
+    [subject, body].forEach((el) => el.addEventListener("input", soon));
+    city.addEventListener("input", () => { saved.value = ""; delBtn.classList.add("hide"); soon(); });
+    [drop, tag, minDrops].forEach((el) => el.addEventListener("change", () => { saved.value = ""; delBtn.classList.add("hide"); refresh(); }));
 
     const save = () => rpc("campaign_save", { p_id: id, p_subject: subject.value, p_body: body.value, p_segment: segment() });
     const doSave = async () => { try { await save(); toast("Draft saved"); } catch (e) { toast(friendly(e), true); } };
@@ -665,8 +708,11 @@
             field("Subject line", subject),
             field("Message", body, "Write it like a normal email. {{first_name}} becomes each fan's name. The A.R.T details and an unsubscribe link are added at the bottom automatically.")),
           h("section", { class: "panel" }, h("h2", null, "Who gets it"),
-            h("div", { class: "stack" }, who, city, drop), count,
-            h("p", { class: "hint" }, "Only subscribed fans are ever emailed."))),
+            audiences.length ? field("Use a saved audience", saved) : null,
+            h("div", { class: "grid2" }, field("Town or city contains", city), field("Has the tag", tag), field("Scanned the QR drop", drop), field("Has scanned", minDrops)),
+            count,
+            h("p", { class: "hint" }, "Leave all four as they are to email everyone. Fans must match every filter you set. Only subscribed fans are ever emailed."),
+            !ro && h("div", { class: "form__actions", style: "margin-top:12px" }, h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: saveAudience }, "Save as an audience"), delBtn))),
         h("div", null, h("section", { class: "panel" }, h("h2", null, "Preview"), preview,
           h("p", { class: "hint" }, "Shown as a fan called Mele would see it.")))),
       !ro && h("div", { class: "sendbar" },
