@@ -123,7 +123,7 @@
     const [name, arg] = (location.hash.replace(/^#/, "") || "home").split("/");
     const tab = name === "drop" ? "drops" : name === "mail" ? "email" : name === "link" ? "links" : name === "release" ? "releases" : name === "booking" ? "bookings" : name;
     document.querySelectorAll(".tab").forEach((t) => t.dataset.tab === tab ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
-    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, team: teamView };
+    const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, press: pressView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
@@ -744,6 +744,66 @@
       h("div", { class: "sendbar" }, h("button", { class: "btn btn--grad", onclick: trySave }, "Save changes"),
         h("button", { class: "btn btn--danger btn--sm", style: "margin-left:auto", onclick: () => confirmBox("Delete this booking?", "The enquiry, its notes and history will be removed for good. To keep a record, use Decline instead.", "Delete for good",
           async () => { try { await rpc("booking_delete", { p_id: id }); toast("Deleted"); location.hash = "#bookings"; } catch (e) { toast(friendly(e), true); } }) }, "Delete")));
+  }
+
+  // ================================================================ PRESS KIT
+  async function pressView() {
+    const [docs, links] = await Promise.all([rpc("press_docs_list"), rpc("press_links_list")]);
+    const pageUrl = new URL("../../press/", location.href).href, ro = !me.manager;
+    const copy = async (text, msg) => { try { await navigator.clipboard.writeText(text); toast(msg || "Copied"); } catch (_) { toast("Couldn't copy. Select the text instead.", true); } };
+
+    const title = h("input", { id: "pdTitle", type: "text", maxlength: "120", placeholder: "e.g. Technical rider" });
+    const file = h("input", { id: "pdFile", type: "file", accept: ".pdf,application/pdf,image/*" });
+    const addDoc = async (e) => {
+      if (!title.value.trim()) { toast("Give the document a name first.", true); return; }
+      if (!file.files[0]) { toast("Choose a file to upload.", true); return; }
+      e.target.disabled = true;
+      try { const path = await upload("press", "docs", file.files[0]); await rpc("press_doc_save", { p_id: null, p_title: title.value, p_path: path }); toast("Document added"); pressView(); }
+      catch (err) { e.target.disabled = false; toast(err.status === 413 ? "That file is too big." : friendly(err), true); }
+    };
+
+    const label = h("input", { id: "plLabel", type: "text", maxlength: "120", placeholder: "Who is it for? e.g. Summer Sounds, Tane" });
+    const days = h("select", { id: "plDays", "aria-label": "How long the link works" }, [[14, "Works for 2 weeks"], [60, "Works for 2 months"], [180, "Works for 6 months"]].map(([v, t]) => h("option", { value: v }, t)));
+    days.value = "60";
+    const makeLink = async () => {
+      try {
+        const secret = await rpc("press_link_create", { p_label: label.value, p_days: Number(days.value) });
+        const url = pageUrl + "#" + secret;
+        // The secret can't be looked up again later, so show it now with a clear way to copy it.
+        openDialog(h("h2", null, "Promoter link ready"),
+          h("p", { class: "muted" }, "Send this to the promoter. It's shown once only: if you lose it, switch this one off and make another."),
+          h("div", { id: "newPromoterLink", class: "qr__link", style: "background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:14px 0;font-size:13.5px" }, url),
+          h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", type: "button", onclick: () => copy(url, "Link copied") }, "Copy link"),
+            h("button", { class: "btn btn--soft", type: "button", onclick: () => { dlg.close(); pressView(); } }, "Done")));
+      } catch (e) { toast(friendly(e), true); }
+    };
+
+    show(head("Press kit", h("a", { class: "btn btn--soft btn--sm", href: pageUrl, target: "_blank", rel: "noopener" }, "View press page"),
+        h("button", { class: "btn btn--ink btn--sm", onclick: () => copy(pageUrl, "Press page link copied") }, "Copy page link")),
+      h("section", { class: "panel" }, h("h2", null, "The public page"),
+        h("p", { class: "muted" }, "Anyone can see the bio, numbers, awards, press photos, logos and recent coverage. Coverage comes from the News list in the Website tab, so it stays current. The bio, photos and numbers are part of the site itself and are changed by whoever maintains it.")),
+      h("section", { class: "panel" }, h("h2", null, "Private documents"),
+        h("p", { class: "muted", style: "margin:-6px 0 8px" }, "Riders and anything else that's only for promoters you choose. They never appear on the public page."),
+        docs.length ? docs.map((d) => h("div", { class: "row" },
+          h("div", { class: "row__main" }, h("div", { class: "strong" }, d.title), h("div", { class: "muted" }, "Added " + fmtDate(d.created_at))),
+          h("div", { class: "row__side" }, !ro && h("button", { class: "btn btn--danger btn--sm", "aria-label": "Remove " + d.title,
+            onclick: () => confirmBox(`Remove “${d.title}”?`, "Promoters with a link will no longer see it.", "Remove", async () => { try { await rpc("press_doc_delete", { p_id: d.id }); toast("Removed"); pressView(); } catch (e) { toast(friendly(e), true); } }) }, "Remove"))))
+          : h("p", { class: "muted" }, "No private documents yet."),
+        !ro && h("div", { class: "grid2", style: "margin-top:16px" }, field("Document name", title), field("File (PDF)", file)),
+        !ro && h("div", { class: "form__actions" }, h("button", { class: "btn btn--ink", onclick: addDoc }, "Add document"))),
+      h("section", { class: "panel" }, h("h2", null, "Promoter links"),
+        h("p", { class: "muted", style: "margin:-6px 0 8px" }, "A promoter link opens the press page with the private documents unlocked. Make one per promoter so you can see who has opened theirs and switch any of them off."),
+        links.length ? links.map((l) => h("div", { class: "row" },
+          h("div", { class: "row__main" }, h("div", { class: "strong" }, l.label),
+            h("div", { class: "muted" }, (l.opens ? `Opened ${nf(l.opens)} ${l.opens === 1 ? "time" : "times"}, last ${fmtDate(l.last_opened_at)}` : "Not opened yet")
+              + (l.state === "on" ? " · works until " + fmtDate(l.expires_at) : ""))),
+          h("div", { class: "row__side" }, h("span", { class: "tag " + (l.state === "on" ? "tag--released" : "tag--archived") }, l.state),
+            !ro && l.state === "on" && h("button", { class: "btn btn--soft btn--sm", "aria-label": "Switch off the link for " + l.label,
+              onclick: () => confirmBox("Switch this link off?", `“${l.label}” will stop working straight away. This can't be undone; you'd make a new link.`, "Switch off",
+                async () => { try { await rpc("press_link_revoke", { p_id: l.id }); toast("Link switched off"); pressView(); } catch (e) { toast(friendly(e), true); } }) }, "Switch off"))))
+          : h("p", { class: "muted" }, "No promoter links yet."),
+        !ro && h("div", { class: "addrow addrow--3" }, label, days, h("button", { class: "btn btn--ink", onclick: makeLink }, "Make link")),
+        !ro && !docs.length && h("p", { class: "hint", style: "margin-top:10px" }, "Add a private document first, or the link will have nothing to unlock.")));
   }
 
   // ================================================================ WEBSITE (events & news)
