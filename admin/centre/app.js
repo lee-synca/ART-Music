@@ -34,6 +34,26 @@
   // Messages we wrote ourselves (validation / permission) are safe to show as-is.
   const friendly = (e) => (e && (e.code === "22023" || e.code === "42501") && e.message) || "Something went wrong. Please try again.";
 
+  // ---------- light / dark
+  // "auto" follows the device; "light" and "dark" are the person's own choice, kept on
+  // this device only. index.html applies the saved choice before the page first draws.
+  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const themeChoice = () => { try { const t = localStorage.getItem("art_theme"); return t === "dark" || t === "light" ? t : "auto"; } catch (_) { return "auto"; } };
+  const isDark = () => { const t = themeChoice(); return t === "dark" || (t === "auto" && darkQuery.matches); };
+  function applyTheme() {
+    const t = themeChoice();
+    if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t);
+    document.querySelectorAll("[data-theme-choice]").forEach((b) => { const on = b.dataset.themeChoice === t; b.classList.toggle("seg--on", on); b.setAttribute("aria-pressed", String(on)); });
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute("content", isDark() ? "#0e0b10" : "#17121a");
+  }
+  document.querySelectorAll("[data-theme-choice]").forEach((b) => b.addEventListener("click", () => {
+    try { if (b.dataset.themeChoice === "auto") localStorage.removeItem("art_theme"); else localStorage.setItem("art_theme", b.dataset.themeChoice); } catch (_) { /* private browsing: the choice lasts until the page closes */ }
+    if (b.dataset.themeChoice === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", b.dataset.themeChoice);
+    applyTheme();
+  }));
+  darkQuery.addEventListener("change", applyTheme);
+  applyTheme();
+
   if (!cfg.url || !cfg.key) { screen("setup"); return; }
 
   // ---------- session + API
