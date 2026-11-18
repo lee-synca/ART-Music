@@ -252,7 +252,7 @@
     closeMenu();
     closePops();
     refreshBadges();
-    const pages = { home: homeView, fans: fansView, fan: fanView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, contacts: contactsView, contact: contactView, press: pressView, stats: statsView, team: teamView };
+    const pages = { home: homeView, fans: fansView, fan: fanView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, calendar: calendarView, contacts: contactsView, contact: contactView, press: pressView, stats: statsView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
     (pages[name] || homeView)(arg).then(() => {
@@ -1093,6 +1093,53 @@
       h("div", { class: "sendbar" }, h("button", { class: "btn btn--grad", onclick: trySave }, "Save changes"),
         h("button", { class: "btn btn--danger btn--sm", style: "margin-left:auto", onclick: () => confirmBox("Delete this booking?", "The enquiry, its notes and history will be removed for good. To keep a record, use Decline instead.", "Delete for good",
           async () => { try { await rpc("booking_delete", { p_id: id }); toast("Deleted"); location.hash = "#bookings"; } catch (e) { toast(friendly(e), true); } }) }, "Delete")));
+  }
+
+  // ================================================================ CALENDAR
+  // Release days, release tasks and confirmed shows in one place. A month grid on wide
+  // screens; on a phone the same items as a day-by-day list.
+  const calState = { y: new Date().getFullYear(), m: new Date().getMonth() };
+  const isoDay = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const CAL_KINDS = { release: ["Release day", "cal--release"], show: ["Show", "cal--show"], task: ["Task", "cal--task"] };
+  const calHref = (i) => (i.kind === "show" ? (me.manager ? "#booking/" + i.id : "#bookings") : "#release/" + i.id);
+
+  async function calendarView() {
+    const first = new Date(calState.y, calState.m, 1), last = new Date(calState.y, calState.m + 1, 0);
+    // the grid runs Monday to Sunday and includes the days either side that share a week
+    const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+    const end = new Date(last); end.setDate(last.getDate() + (6 - ((last.getDay() + 6) % 7)));
+    const items = await rpc("calendar_items", { p_from: isoDay(start), p_to: isoDay(end) });
+    const byDay = {}; items.forEach((i) => (byDay[i.date] = byDay[i.date] || []).push(i));
+    const today = isoDay(new Date()), monthName = first.toLocaleDateString("en-NZ", { month: "long", year: "numeric" });
+    const go = (delta) => { const d = new Date(calState.y, calState.m + delta, 1); calState.y = d.getFullYear(); calState.m = d.getMonth(); calendarView(); };
+    const chip = (i) => h("a", { class: "cal__item " + CAL_KINDS[i.kind][1] + (i.done ? " cal--done" : ""), href: calHref(i), title: CAL_KINDS[i.kind][0] + ": " + i.title + (i.sub ? " (" + i.sub + ")" : "") },
+      h("span", { class: "cal__kind" }, i.kind === "task" ? (i.done ? "✓" : "○") : i.kind === "show" ? "Show" : "Out"), " ", i.title);
+
+    const cells = [];
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const key = isoDay(d), list = byDay[key] || [], other = d.getMonth() !== calState.m;
+      cells.push(h("div", { class: "cal__day" + (other ? " cal__day--other" : "") + (key === today ? " cal__day--today" : "") },
+        h("div", { class: "cal__num" }, String(d.getDate())),
+        list.slice(0, 3).map(chip), list.length > 3 ? h("div", { class: "cal__more" }, `+${list.length - 3} more`) : null));
+    }
+    const inMonth = items.filter((i) => i.date >= isoDay(first) && i.date <= isoDay(last));
+    const days = [...new Set(inMonth.map((i) => i.date))];
+    const agenda = days.length ? days.map((dkey) => h("div", { class: "agenda__day" + (dkey === today ? " agenda__day--today" : "") },
+      h("div", { class: "agenda__date" }, day(dkey).toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "long" }) + (dkey === today ? " · today" : "")),
+      byDay[dkey].map((i) => h("a", { class: "row row--link", href: calHref(i) },
+        h("div", { class: "row__main" }, h("div", { class: "strong" + (i.done ? " cal--struck" : "") }, i.title), i.sub ? h("div", { class: "muted" }, i.sub) : null),
+        h("div", { class: "row__side" }, h("span", { class: "tag " + (i.kind === "release" ? "tag--live" : i.kind === "show" ? "tag--released" : "") }, i.kind === "task" ? (i.done ? "task · done" : "task") : CAL_KINDS[i.kind][0]))))))
+      : h("p", { class: "muted" }, "Nothing dated in " + monthName + ".");
+
+    show(head("Calendar",
+        h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: () => go(-1), "aria-label": "Previous month" }, "← Earlier"),
+        h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: () => { const n = new Date(); calState.y = n.getFullYear(); calState.m = n.getMonth(); calendarView(); } }, "This month"),
+        h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: () => go(1), "aria-label": "Next month" }, "Later →")),
+      h("h2", { class: "cal__title", "aria-live": "polite" }, monthName),
+      h("div", { class: "viz-legend" }, h("span", null, h("span", { class: "viz-swatch cal--release" }), "Release day"), h("span", null, h("span", { class: "viz-swatch cal--show" }), "Confirmed show"), h("span", null, h("span", { class: "viz-swatch cal--task" }), "Release task")),
+      h("div", { class: "cal", role: "group", "aria-label": "Month grid. The same items are listed day by day below." }, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => h("div", { class: "cal__dow" }, d)), cells),
+      h("section", { class: "panel agenda" }, h("h2", null, "Day by day"), agenda),
+      h("p", { class: "hint" }, "Release days and tasks come from Releases; shows are the confirmed bookings." + (me.manager ? " Enquiries and quotes stay in Bookings until they're confirmed." : "")));
   }
 
   // ================================================================ CONTACTS (managers only)

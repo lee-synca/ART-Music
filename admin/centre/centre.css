@@ -381,3 +381,27 @@ dialog::backdrop{background:rgba(23,18,26,.45)}
 .kcard__title:hover{text-decoration:underline}
 .kcard__move{width:100%;margin-top:4px;min-height:40px}
 @media (max-width:760px){.board{grid-auto-columns:78vw}}
+/* calendar */
+.cal__title{font-size:22px;margin:-6px 0 12px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:18px}
+.cal__dow{background:var(--card);font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);padding:8px 10px}
+.cal__day{background:var(--card);min-height:104px;padding:6px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.cal__day--other{background:var(--bg)}
+.cal__day--other .cal__num{color:var(--ink2);opacity:.7}
+.cal__num{font-size:13px;font-weight:600;width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
+.cal__day--today .cal__num{background:var(--ink);color:var(--on-ink)}
+.cal__item{display:block;font-size:12.5px;font-weight:600;line-height:1.3;padding:3px 7px;border-radius:7px;text-decoration:none;color:var(--ink);background:var(--tint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--axis)}
+.cal__item:hover{background:var(--tint2)}
+.cal__kind{font-weight:700;color:var(--ink2)}
+.cal__item.cal--release{border-left-color:var(--magenta)}
+.cal__item.cal--show{border-left-color:var(--ok)}
+.cal__item.cal--done,.cal--struck{text-decoration:line-through;color:var(--ink2);font-weight:400}
+.viz-swatch.cal--release{background:var(--magenta)} .viz-swatch.cal--show{background:var(--ok)} .viz-swatch.cal--task{background:var(--axis)}
+.cal__more{font-size:12px;color:var(--ink2);padding:0 7px}
+.agenda__day{padding:6px 0 4px;border-top:1px solid var(--line)}
+.agenda__day:first-of-type{border-top:0}
+.agenda__date{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);padding-top:8px}
+.agenda__day--today .agenda__date{color:var(--coral)}
+.agenda .row{border-top:0;padding:8px 0}
+/* on a phone the grid is too cramped to read, so the day-by-day list does the job */
+@media (max-width:760px){.cal{display:none}}
