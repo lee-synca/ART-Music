@@ -68,6 +68,8 @@
     if (!rows || !rows[0]) { screen("denied"); return; }
     me = rows[0]; me.manager = me.role === "manager";
     $("#whoName").textContent = me.display_name || me.email;
+    $("#whoInitials").textContent = (me.display_name || me.email).split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+    $("#newMenu").classList.toggle("hide", !me.manager); // only managers can add things
     $("#whoRole").textContent = me.manager ? "Manager" : "Artist";
     // artists see confirmed shows, not the booking pipeline, so the menu says so
     $('.nav__item[data-tab="bookings"] .nav__label').textContent = me.manager ? "Bookings" : "Shows";
@@ -127,14 +129,94 @@
   menuBtn.addEventListener("click", () => (shell.classList.contains("menu-open") ? closeMenu() : openMenu()));
   scrim.addEventListener("click", closeMenu);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && shell.classList.contains("menu-open")) { closeMenu(); menuBtn.focus(); } });
-  // A count beside Bookings when there are enquiries the manager hasn't opened.
+  // The small menus in the top bar (New, alerts, account): one open at a time,
+  // closed by clicking elsewhere, choosing something, or pressing Escape.
+  function closePops(except) {
+    document.querySelectorAll(".menu").forEach((mn) => {
+      if (mn === except) return;
+      mn.querySelector(".pop").hidden = true; mn.querySelector("button").setAttribute("aria-expanded", "false");
+    });
+  }
+  document.querySelectorAll(".menu").forEach((mn) => {
+    const btn = mn.querySelector("button"), pop = mn.querySelector(".pop");
+    btn.addEventListener("click", (e) => { e.stopPropagation(); const open = pop.hidden; closePops(mn); pop.hidden = !open; btn.setAttribute("aria-expanded", String(open)); });
+    pop.addEventListener("click", (e) => { if (e.target.closest(".pop__item")) closePops(); });
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".menu")) closePops(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePops(); });
+
+  // The count beside Bookings, and the alerts behind the bell: enquiries the manager
+  // hasn't opened, and the signed-in person's own overdue or soon-due tasks.
+  let badgeRun = 0;
   async function refreshBadges() {
     const badge = $("#badgeBookings"); if (!badge || !me) return;
-    let n = 0;
-    if (me.manager) { try { n = (await rpc("bookings_list")).unseen; } catch (_) { n = 0; } }
-    badge.hidden = !n; badge.textContent = n ? String(n) : "";
-    if (n) badge.setAttribute("aria-label", n + (n === 1 ? " new enquiry" : " new enquiries")); else badge.removeAttribute("aria-label");
+    const run = ++badgeRun;
+    let unseen = 0, tasks = [];
+    try { if (me.manager) unseen = (await rpc("bookings_list")).unseen; } catch (_) { /* leave at 0 */ }
+    try { tasks = await rpc("release_my_tasks"); } catch (_) { /* leave empty */ }
+    if (run !== badgeRun) return; // a newer check has started
+    badge.hidden = !unseen; badge.textContent = unseen ? String(unseen) : "";
+    if (unseen) badge.setAttribute("aria-label", unseen + (unseen === 1 ? " new enquiry" : " new enquiries")); else badge.removeAttribute("aria-label");
+
+    const soon = new Date(); soon.setDate(soon.getDate() + 3);
+    const due = (t) => t.due_date && new Date(t.due_date + "T00:00:00") <= soon;
+    const overdue = tasks.filter((t) => t.overdue), coming = tasks.filter((t) => !t.overdue && due(t));
+    const row = (href, title, sub) => h("a", { class: "pop__item", href }, h("span", { class: "alert__text" }, h("b", null, title), h("span", null, sub)));
+    const rows = [];
+    if (unseen) rows.push(row("#bookings", unseen === 1 ? "1 new booking enquiry" : unseen + " new booking enquiries", "Waiting for a reply"));
+    overdue.slice(0, 4).forEach((t) => rows.push(row("#release/" + t.release_id, t.title, "Overdue · " + t.release_title)));
+    coming.slice(0, 4).forEach((t) => rows.push(row("#release/" + t.release_id, t.title, "Due in the next 3 days · " + t.release_title)));
+    const pop = $("#bellPop"); pop.textContent = "";
+    pop.append(h("div", { class: "pop__head" }, "Alerts"), ...(rows.length ? rows : [h("div", { class: "pop__empty" }, "Nothing needs you right now.")]));
+    const count = (unseen ? 1 : 0) + overdue.length + coming.length;
+    $("#bellDot").hidden = !count;
+    $("#bellBtn").setAttribute("aria-label", count ? `Alerts: ${count} need attention` : "Alerts: nothing new");
   }
+
+  // ---------- search (top bar)
+  const sInput = $("#searchInput"), sBox = $("#searchResults");
+  const KIND = { fan: "Fan", booking: "Booking", release: "Release", drop: "QR drop", link: "Smart link", mail: "Email" };
+  let sTimer, sRun = 0, sActive = -1;
+  const sOptions = () => [...sBox.querySelectorAll(".pop__item")];
+  function sClose() { sBox.hidden = true; sInput.setAttribute("aria-expanded", "false"); sInput.removeAttribute("aria-activedescendant"); sActive = -1; }
+  function sGo(r) {
+    sInput.value = ""; sClose(); sInput.blur();
+    if (r.kind === "fan") { fanState.search = r.title; fanState.status = ""; fanState.page = 0; if (location.hash === "#fans") route(); else location.hash = "#fans"; return; }
+    location.hash = "#" + { booking: "booking", release: "release", drop: "drop", link: "link", mail: "mail" }[r.kind] + "/" + r.id;
+  }
+  function sMark(i) {
+    const opts = sOptions(); if (!opts.length) return;
+    sActive = (i + opts.length) % opts.length;
+    opts.forEach((o, k) => { o.classList.toggle("is-active", k === sActive); o.setAttribute("aria-selected", String(k === sActive)); });
+    sInput.setAttribute("aria-activedescendant", opts[sActive].id); opts[sActive].scrollIntoView({ block: "nearest" });
+  }
+  async function sRunSearch() {
+    const q = sInput.value.trim(), run = ++sRun;
+    if (q.length < 2) { sClose(); return; }
+    let rows; try { rows = await rpc("centre_search", { p_q: q }); } catch (_) { rows = null; }
+    if (run !== sRun) return; // the person has typed more since
+    sBox.textContent = ""; sActive = -1;
+    if (!rows) sBox.append(h("div", { class: "pop__empty" }, "Search isn't available right now."));
+    else if (!rows.length) sBox.append(h("div", { class: "pop__empty" }, `Nothing found for “${q}”.`));
+    else rows.forEach((r, i) => sBox.append(h("button", { class: "pop__item result", type: "button", role: "option", id: "sr-" + i, "aria-selected": "false", onclick: () => sGo(r) },
+      h("span", { class: "result__kind" }, KIND[r.kind] || r.kind), h("span", { class: "result__text" }, h("b", null, r.title), r.sub ? h("span", null, r.sub) : null))));
+    sBox.hidden = false; sInput.setAttribute("aria-expanded", "true");
+  }
+  sInput.addEventListener("input", () => { clearTimeout(sTimer); sTimer = setTimeout(sRunSearch, 200); });
+  sInput.addEventListener("focus", () => { if (sInput.value.trim().length >= 2) sRunSearch(); });
+  sInput.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); sMark(sActive + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); sMark(sActive - 1); }
+    else if (e.key === "Enter") { const o = sOptions()[sActive < 0 ? 0 : sActive]; if (o) { e.preventDefault(); o.click(); } }
+    else if (e.key === "Escape") { if (sBox.hidden) sInput.blur(); else { e.stopPropagation(); sClose(); } }
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#search")) sClose(); });
+  // press "/" anywhere (when not already typing) to jump to search
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || dlg.open) return;
+    const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    e.preventDefault(); sInput.focus();
+  });
 
   // ---------- routing
   const view = $("#view");
@@ -147,11 +229,17 @@
     const current = $('.nav__item[aria-current="page"] .nav__label');
     $("#mobileTitle").textContent = current ? current.textContent : "Home";
     closeMenu();
-    if (name === "bookings" || name === "home") refreshBadges();
+    closePops();
+    refreshBadges();
     const pages = { home: homeView, fans: fansView, drops: dropsView, drop: dropView, email: emailView, mail: mailView, radar: radarView, links: linksView, link: linkView, releases: releasesView, release: releaseView, site: siteView, bookings: bookingsView, booking: bookingView, press: pressView, stats: statsView, team: teamView };
     view.textContent = "";
     view.append(h("p", { class: "muted" }, "Loading…"));
-    (pages[name] || homeView)(arg).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
+    (pages[name] || homeView)(arg).then(() => {
+      if (arg !== "new" || name !== tab) return;
+      history.replaceState(null, "", "#" + name);
+      const add = view.querySelector(".head__actions button.btn--ink");
+      if (add && me.manager) add.click();
+    }).catch((e) => { view.textContent = ""; view.append(h("div", { class: "panel" }, h("p", null, friendly(e)))); });
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
