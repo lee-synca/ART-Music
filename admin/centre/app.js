@@ -1714,7 +1714,19 @@
 
   // ================================================================ TEAM
   async function teamView() {
-    const d = await rpc("team_list");
+    const [d, rem] = await Promise.all([rpc("team_list"), rpc("reminder_settings_get")]);
+    const remTasks = h("input", { id: "remTasks", type: "checkbox", checked: rem.tasks_on, disabled: !me.manager });
+    const remEnq = h("input", { id: "remEnq", type: "checkbox", checked: rem.enquiries_on, disabled: !me.manager });
+    const remDays = h("select", { id: "remDays", class: "select--sm", disabled: !me.manager, "aria-label": "Days to wait before reminding about an enquiry" },
+      [1, 2, 3, 5, 7, 14].concat([1, 2, 3, 5, 7, 14].includes(rem.enquiry_days) ? [] : [rem.enquiry_days]).sort((a, b) => a - b).map((n) => h("option", { value: n }, n === 1 ? "1 day" : n + " days")));
+    remDays.value = rem.enquiry_days;
+    const saveRem = async () => { try { await rpc("reminder_settings_save", { p_tasks_on: remTasks.checked, p_enquiries_on: remEnq.checked, p_enquiry_days: Number(remDays.value) }); toast("Reminder settings saved"); } catch (e) { toast(friendly(e), true); } };
+    const runRem = async (e) => {
+      e.target.disabled = true;
+      try { const r = await rpc("reminders_run"); const n = r.task_emails + r.enquiry_emails; await kickSender(); toast(n ? `${n} reminder ${n === 1 ? "email" : "emails"} sent` : "Nothing needs a reminder right now"); }
+      catch (err) { toast(friendly(err), true); }
+      e.target.disabled = false;
+    };
     const person = (m, sub, extra) => h("div", { class: "row" },
       h("div", { class: "row__main" }, h("div", { class: "strong" }, m.display_name || m.email), h("div", { class: "muted" }, sub)),
       h("div", { class: "row__side" }, h("span", { class: "tag" + (m.role === "manager" ? " tag--manager" : "") }, m.role), extra));
@@ -1745,6 +1757,15 @@
     show(head("Team"),
       h("section", { class: "panel" }, h("h2", null, "Who has access"), d.members.map(member),
         h("p", { class: "hint", style: "margin-top:10px" }, "Managers can change everything, send email and manage the team. Artists can see everything but not change it.")),
+      h("section", { class: "panel" }, h("h2", null, "Reminders by email"),
+        h("p", { class: "muted", style: "margin:-6px 0 12px" }, "Sent once a day, and never twice about the same thing."),
+        h("label", { class: "check", for: "remTasks", style: "margin-bottom:12px" }, remTasks, h("span", null, h("b", null, "Overdue tasks. "), "Whoever a release task is assigned to gets an email when it goes past its date.")),
+        h("label", { class: "check", for: "remEnq" }, remEnq, h("span", null, h("b", null, "Waiting enquiries. "), "Managers get an email when a booking enquiry has had no reply.")),
+        h("div", { class: "form__actions", style: "margin:10px 0 0 30px" }, h("span", { class: "muted" }, "Remind after"), remDays),
+        me.manager ? h("div", { class: "form__actions", style: "margin-top:16px" },
+          h("button", { class: "btn btn--ink btn--sm", type: "button", onclick: saveRem }, "Save reminder settings"),
+          h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: runRem }, "Send reminders now"))
+          : h("p", { class: "hint", style: "margin-top:12px" }, "The manager sets these.")),
       me.manager && h("section", { class: "panel" }, h("h2", null, "Invites"),
         h("p", { class: "muted", style: "margin:-6px 0 8px" }, "Invited people log in with their email. Nobody else can get in."),
         d.invites.length ? d.invites.map((i) => person(i, (i.display_name ? i.email + " · " : "") + "hasn't logged in yet",
