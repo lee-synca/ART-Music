@@ -83,6 +83,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 
 /* ---------- shell: dark menu on the left, the screen on the right ---------- */
 .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--side);color:#fff;padding:22px 14px 16px;overflow-y:auto;z-index:30}
+.side{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
 .side__brand{display:flex;align-items:baseline;gap:10px;padding:2px 10px 20px;text-decoration:none;color:rgba(255,255,255,.62);font-size:12.5px;font-weight:600;letter-spacing:.02em}
 .side__brand img{height:20px;display:block;align-self:center}
 .side__nav{display:flex;flex-direction:column;gap:2px;flex:1}
