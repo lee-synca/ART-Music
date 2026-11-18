@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /listen/
+Disallow: /unsubscribe/
 
 Sitemap: https://artmusic.co.nz/sitemap.xml

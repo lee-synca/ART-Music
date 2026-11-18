@@ -295,6 +295,10 @@ img { max-width: 100%; height: auto; }
   color: var(--ink); padding: 0 24px; font-family: var(--sans); font-size: 15px;
   min-width: 0;
 }
+.connect__card .connect__note {
+  font-size: 13px; color: rgba(255, 255, 255, .92);
+  max-width: 46ch; margin: -14px auto 26px; min-height: 20px;
+}
 .connect__socials { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .social-chip {
   border-radius: 100px; height: 40px; display: inline-flex; align-items: center;

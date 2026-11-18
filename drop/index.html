@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A.R.T — Early listen</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#e8367d">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <style>@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fonts/instrument-sans-latin.woff2') format('woff2')}</style>
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/fan.css">
+</head>
+<body class="fan">
+  <a href="../"><img class="fan__logo" src="../assets/img/logo-dark.png" alt="A.R.T — home"></a>
+
+  <main class="fan__card" aria-live="polite">
+    <!-- loading -->
+    <div id="s-loading" class="fan__body"><p>Loading…</p></div>
+
+    <!-- open: sign up for the early listen -->
+    <div id="s-open" hidden>
+      <div id="art"></div>
+      <div class="fan__body">
+        <div class="label label--coral">Unreleased · early listen</div>
+        <h1 id="title"></h1>
+        <p>Hear it before anyone else. Pop your email in and we'll send you a private link.</p>
+        <form class="fan__form" id="form" novalidate>
+          <div><label for="email">Email</label><input id="email" type="email" autocomplete="email" inputmode="email" required></div>
+          <div><label for="name">First name</label><input id="name" type="text" autocomplete="given-name" maxlength="80"></div>
+          <div><label for="city">Town or city <span style="font-weight:400">(so we can tell you about shows nearby)</span></label><input id="city" type="text" autocomplete="address-level2" maxlength="80"></div>
+          <label class="fan__consent"><input id="consent" type="checkbox" required><span id="consentText">Yes, email me my early listen, plus new music and show news from A.R.T. I can unsubscribe anytime.</span></label>
+          <button class="btn btn--grad" id="go" type="submit">Send me the link</button>
+        </form>
+        <div class="fan__note" id="note" role="status"></div>
+      </div>
+    </div>
+
+    <!-- sent -->
+    <div id="s-sent" class="fan__body" hidden>
+      <div class="label label--coral">You're in</div>
+      <h1>Check your inbox.</h1>
+      <p>Your private link is on its way to <strong id="sentTo"></strong>. It can take a minute, and it's worth a look in spam or promotions.</p>
+      <div class="fan__actions"><a class="btn btn--soft" href="../">Explore A.R.T</a></div>
+    </div>
+
+    <!-- released -->
+    <div id="s-released" class="fan__body" hidden>
+      <div class="label label--coral">Out now</div>
+      <h1 id="relTitle"></h1>
+      <p>This one's been released, so you can hear it everywhere.</p>
+      <div class="fan__actions">
+        <a class="btn btn--grad" id="relLink" target="_blank" rel="noopener">Listen now</a>
+        <a class="btn btn--soft" href="../#connect">Get the next one early</a>
+      </div>
+    </div>
+
+    <!-- closed / unknown code / backend not set up -->
+    <div id="s-closed" class="fan__body" hidden>
+      <div class="label label--coral">Early listen</div>
+      <h1>This preview isn't available.</h1>
+      <p>The code may have expired. New music lands the first Thursday of every month.</p>
+      <div class="fan__actions">
+        <a class="btn btn--grad" href="../#music">Hear the latest</a>
+        <a class="btn btn--soft" href="../#connect">Join the list</a>
+      </div>
+    </div>
+  </main>
+
+  <p class="fan__small"><a href="../privacy.html">Privacy</a> · &copy; A.R.T · IKON Music</p>
+
+  <script src="../js/centre-config.js"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var show = function (s) { ["loading", "open", "sent", "released", "closed"].forEach(function (k) { $("s-" + k).hidden = k !== s; }); };
+    // QR codes point at /drop/?c=<code>. The code identifies a poster, not a person.
+    var code = (new URLSearchParams(location.search).get("c") || "").trim().toLowerCase();
+    if (!ART_API.ready || !/^[a-z0-9]{4,16}$/.test(code)) return show("closed");
+
+    ART_API.rpc("drop_info", { p_code: code }).then(function (rows) {
+      var d = rows && rows[0];
+      if (!d) return show("closed");
+      document.title = "A.R.T — " + d.title;
+      if (!d.is_open) {
+        if (!d.released_url) return show("closed");
+        $("relTitle").textContent = d.title; $("relLink").href = d.released_url;
+        return show("released");
+      }
+      $("title").textContent = d.title;
+      var src = ART_API.artwork(d.artwork_path), art = $("art");
+      if (src) { var im = new Image(); im.className = "fan__art"; im.alt = d.title + " artwork"; im.src = src; art.appendChild(im); }
+      else { art.className = "fan__art fan__art--none"; art.innerHTML = '<img src="../assets/img/logo-white.png" alt="">'; }
+      show("open");
+    }).catch(function () { show("closed"); });
+
+    $("form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var note = $("note"), btn = $("go"), email = $("email").value.trim();
+      note.className = "fan__note fan__note--err";
+      if (!email || !$("email").checkValidity()) { note.textContent = "Please enter a valid email address."; $("email").focus(); return; }
+      if (!$("consent").checked) { note.textContent = "Please tick the box so we can email you the link."; $("consent").focus(); return; }
+      btn.disabled = true; note.className = "fan__note"; note.textContent = "Sending…";
+      ART_API.rpc("drop_signup", {
+        p_code: code, p_email: email, p_first_name: $("name").value, p_city: $("city").value,
+        p_consent_text: $("consentText").textContent,
+      }).then(function () {
+        $("sentTo").textContent = email; show("sent");
+        // nudge the email sender so the link goes out now, not on its next scheduled run
+        ART_API.fn("send-queued", {}).catch(function () {});
+      }).catch(function (err) {
+        btn.disabled = false; note.className = "fan__note fan__note--err";
+        note.textContent = ART_API.friendly(err, "Something went wrong. Please try again.");
+      });
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A.R.T — Unsubscribe</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#e8367d">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <style>@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fonts/instrument-sans-latin.woff2') format('woff2')}</style>
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/fan.css">
+</head>
+<body class="fan">
+  <a href="../"><img class="fan__logo" src="../assets/img/logo-dark.png" alt="A.R.T — home"></a>
+
+  <main class="fan__card" aria-live="polite">
+    <!-- A button, not an automatic action, so email scanners that open links
+         don't unsubscribe people by accident. -->
+    <div id="s-ask" class="fan__body" hidden>
+      <div class="label label--coral">Email preferences</div>
+      <h1>Unsubscribe from A.R.T emails?</h1>
+      <p>You'll stop getting new music and show news from us straight away.</p>
+      <div class="fan__actions">
+        <button class="btn btn--ink" id="go" type="button">Unsubscribe</button>
+        <a class="btn btn--soft" href="../">Keep me on the list</a>
+      </div>
+      <div class="fan__note fan__note--err" id="note" role="status"></div>
+    </div>
+
+    <div id="s-done" class="fan__body" hidden>
+      <div class="label label--coral">Done</div>
+      <h1>You're unsubscribed.</h1>
+      <p>We won't email you again. If you change your mind, you can rejoin on the site anytime.</p>
+      <div class="fan__actions"><a class="btn btn--soft" href="../">Back to A.R.T</a></div>
+    </div>
+
+    <div id="s-bad" class="fan__body" hidden>
+      <div class="label label--coral">Email preferences</div>
+      <h1>This link doesn't look right.</h1>
+      <p>Try the unsubscribe link at the bottom of any A.R.T email, or email <a href="mailto:ikonmusicnz@gmail.com">ikonmusicnz@gmail.com</a> and we'll take you off the list.</p>
+    </div>
+  </main>
+
+  <p class="fan__small"><a href="../privacy.html">Privacy</a> · &copy; A.R.T · IKON Music</p>
+
+  <script src="../js/centre-config.js"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var show = function (s) { ["ask", "done", "bad"].forEach(function (k) { $("s-" + k).hidden = k !== s; }); };
+    var token = location.hash.replace(/^#/, "").trim();
+    if (!ART_API.ready || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) return show("bad");
+    show("ask");
+    $("go").addEventListener("click", function () {
+      var btn = $("go"); btn.disabled = true; $("note").textContent = "";
+      ART_API.rpc("fan_unsubscribe", { p_token: token }).then(function (ok) {
+        show(ok ? "done" : "bad");
+      }).catch(function () {
+        btn.disabled = false; $("note").textContent = "Something went wrong. Please try again.";
+      });
+    });
+  })();
+  </script>
+</body>
+</html>

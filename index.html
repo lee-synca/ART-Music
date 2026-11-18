@@ -47,6 +47,7 @@
   </style>
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/content.js" defer></script>
+  <script src="js/centre-config.js" defer></script>
 
   <script type="application/ld+json">
   {
@@ -516,11 +517,13 @@
             <div class="label label--onpink">Join First Thursdays</div>
             <h2>Never miss a drop.</h2>
             <p>One email a month — new music, shows and behind-the-scenes from Anastasia, Rosetta &amp; T&#8209;R3X.</p>
-            <!-- Interim signup: opens an email to management. Swap for Mailchimp/Beehiiv embed when ready. -->
+            <!-- Signs up to the A.R.T fan list (js/centre-config.js). Until that backend is
+                 connected it falls back to opening an email to management. -->
             <form class="connect__form" id="signup">
-              <input type="email" name="email" aria-label="Email address" placeholder="you@email.com" required>
+              <input type="email" name="email" aria-label="Email address" placeholder="you@email.com" autocomplete="email" required>
               <button class="btn btn--ink" type="submit">Subscribe</button>
             </form>
+            <p class="connect__note" id="signupNote" role="status"></p>
             <div class="connect__socials">
               <a href="https://www.instagram.com/a.r.tmusic" class="glass social-chip" target="_blank" rel="noopener">Instagram</a>
               <a href="https://www.tiktok.com/@a.r.t_musicnz" class="glass social-chip" target="_blank" rel="noopener">TikTok</a>
@@ -546,16 +549,32 @@
   </footer>
 
   <script>
-    // Interim signup: opens the visitor's mail app addressed to management.
-    // Replace this (and the form above) with a real newsletter embed when one exists.
-    document.getElementById('signup').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var email = this.email.value.trim();
-      if (!email) return;
-      location.href = 'mailto:ikonmusicnz@gmail.com'
-        + '?subject=' + encodeURIComponent('First Thursdays signup')
-        + '&body=' + encodeURIComponent('Please add me to the A.R.T mailing list: ' + email);
-    });
+    // Newsletter signup. Joins the A.R.T fan list when the backend is connected;
+    // otherwise falls back to opening the visitor's mail app addressed to management.
+    (function () {
+      var form = document.getElementById('signup'), note = document.getElementById('signupNote');
+      var CONSENT = 'By subscribing you agree to get emails from A.R.T about new music and shows. Unsubscribe anytime.';
+      var live = function () { return window.ART_API && window.ART_API.ready; };
+      window.addEventListener('DOMContentLoaded', function () { if (live()) note.textContent = CONSENT; });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = form.email.value.trim();
+        if (!email) return;
+        if (!live()) {
+          location.href = 'mailto:ikonmusicnz@gmail.com'
+            + '?subject=' + encodeURIComponent('First Thursdays signup')
+            + '&body=' + encodeURIComponent('Please add me to the A.R.T mailing list: ' + email);
+          return;
+        }
+        var btn = form.querySelector('button');
+        btn.disabled = true; note.textContent = 'Signing you up…';
+        window.ART_API.rpc('fan_signup', { p_email: email, p_source: 'website', p_consent_text: CONSENT }).then(function () {
+          form.reset(); note.textContent = 'You’re on the list. See you on the first Thursday.';
+        }).catch(function (err) {
+          note.textContent = window.ART_API.friendly(err, 'Something went wrong. Please try again.');
+        }).then(function () { btn.disabled = false; });
+      });
+    })();
   </script>
 
   <script>

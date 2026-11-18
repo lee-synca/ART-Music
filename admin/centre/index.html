@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A.R.T — Control Centre</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#e8367d">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-64.png">
+  <link rel="stylesheet" href="centre.css">
+</head>
+<body>
+
+  <!-- NOT SET UP -->
+  <div id="setup" class="login hide">
+    <div class="login__card">
+      <div class="wm wm--lg">A·R·T</div>
+      <h1>Control Centre</h1>
+      <p>The control centre isn't connected to its database yet.</p>
+    </div>
+  </div>
+
+  <!-- LOGIN -->
+  <div id="login" class="login hide">
+    <div class="login__card">
+      <div class="wm wm--lg">A·R·T</div>
+      <h1>Control Centre</h1>
+      <div id="loginReal">
+        <p>Enter your email and we'll send you a link to log in. No password needed.</p>
+        <form id="loginForm">
+          <div><label for="email">Email</label><input id="email" type="email" autocomplete="email" inputmode="email" required></div>
+          <button id="loginBtn" class="btn btn--grad" type="submit">Email me a login link</button>
+        </form>
+      </div>
+      <div id="loginDev" class="hide">
+        <p>Test mode: this copy runs on demo data. Choose who to log in as.</p>
+        <div id="devUsers" class="stack"></div>
+      </div>
+      <div id="loginNote" class="note" role="status"></div>
+    </div>
+  </div>
+
+  <!-- NOT ON THE TEAM -->
+  <div id="denied" class="login hide">
+    <div class="login__card">
+      <div class="wm wm--lg">A·R·T</div>
+      <h1>No access</h1>
+      <p>This login isn't on the A.R.T team. Ask the manager to invite you.</p>
+      <button class="btn btn--soft" data-logout>Log out</button>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app" class="hide">
+    <header class="top">
+      <div class="top__row">
+        <div class="wm">A·R·T <span class="wm__sub">Control Centre</span></div>
+        <div class="who"><span id="whoEmail"></span><button class="btn btn--soft btn--sm" data-logout>Log out</button></div>
+      </div>
+      <nav class="tabs" aria-label="Sections">
+        <a class="tab" href="#home" data-tab="home">Home</a>
+        <a class="tab" href="#fans" data-tab="fans">Fans</a>
+        <a class="tab" href="#drops" data-tab="drops">QR drops</a>
+        <a class="tab" href="#email" data-tab="email">Email</a>
+        <a class="tab" href="#team" data-tab="team">Team</a>
+      </nav>
+    </header>
+    <main class="wrap" id="view" tabindex="-1"></main>
+  </div>
+
+  <dialog id="dialog"><div id="dialogBody"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="../../js/centre-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

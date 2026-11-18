@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A.R.T — Your early listen</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#e8367d">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <style>@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fonts/instrument-sans-latin.woff2') format('woff2')}</style>
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/fan.css">
+</head>
+<body class="fan">
+  <a href="../"><img class="fan__logo" src="../assets/img/logo-dark.png" alt="A.R.T — home"></a>
+
+  <main class="fan__card" aria-live="polite">
+    <div id="s-loading" class="fan__body"><p>Loading…</p></div>
+
+    <!-- ok / used up -->
+    <div id="s-ok" hidden>
+      <div id="art"></div>
+      <div class="fan__body">
+        <div class="label label--coral">Unreleased · just for you</div>
+        <h1 id="title"></h1>
+        <p id="blurb">This link is personal to you, so please keep it to yourself until release day.</p>
+        <div class="fan__actions" id="playWrap">
+          <button class="btn btn--grad" id="play" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play
+          </button>
+        </div>
+        <audio id="audio" controls controlsList="nodownload noplaybackrate" preload="none" hidden></audio>
+        <p class="fan__plays" id="plays"></p>
+        <div class="fan__note fan__note--err" id="note" role="status"></div>
+      </div>
+    </div>
+
+    <!-- released -->
+    <div id="s-released" class="fan__body" hidden>
+      <div class="label label--coral">Out now</div>
+      <h1 id="relTitle"></h1>
+      <p>It's officially out. Thanks for listening early.</p>
+      <div class="fan__actions">
+        <a class="btn btn--grad" id="relLink" target="_blank" rel="noopener">Listen now</a>
+        <a class="btn btn--soft" href="../">More from A.R.T</a>
+      </div>
+    </div>
+
+    <!-- expired / invalid -->
+    <div id="s-gone" class="fan__body" hidden>
+      <div class="label label--coral">Early listen</div>
+      <h1 id="goneTitle">This link has expired.</h1>
+      <p id="goneText">Early-listen links only work for a short time. New music lands the first Thursday of every month.</p>
+      <div class="fan__actions"><a class="btn btn--grad" href="../#music">Hear the latest</a></div>
+    </div>
+  </main>
+
+  <p class="fan__small"><a href="../privacy.html">Privacy</a> · &copy; A.R.T · IKON Music</p>
+
+  <script src="../js/centre-config.js"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var show = function (s) { ["loading", "ok", "released", "gone"].forEach(function (k) { $("s-" + k).hidden = k !== s; }); };
+    // The personal token travels after the # so it is never sent to a web server or logged.
+    var token = location.hash.replace(/^#/, "").trim();
+    var gone = function (title, text) { if (title) $("goneTitle").textContent = title; if (text) $("goneText").textContent = text; show("gone"); };
+    if (!ART_API.ready || !/^[a-f0-9]{32,128}$/.test(token)) return gone("This link doesn't look right.", "Try opening it again from the email we sent you.");
+
+    function playsLine(n) {
+      $("plays").textContent = n > 0 ? n + (n === 1 ? " play left" : " plays left") + " on this link" : "You've used all the plays on this link. It's out soon.";
+      $("playWrap").hidden = n <= 0;
+    }
+
+    ART_API.rpc("listen_open", { p_token: token }).then(function (rows) {
+      var d = rows && rows[0];
+      if (!d || d.state === "invalid") return gone("This link doesn't look right.", "Try opening it again from the email we sent you.");
+      if (d.state === "released") {
+        if (!d.released_url) return gone();
+        $("relTitle").textContent = d.title; $("relLink").href = d.released_url; return show("released");
+      }
+      if (d.state === "expired") return gone();
+      document.title = "A.R.T — " + d.title;
+      $("title").textContent = d.title;
+      var src = ART_API.artwork(d.artwork_path), art = $("art");
+      if (src) { var im = new Image(); im.className = "fan__art"; im.alt = d.title + " artwork"; im.src = src; art.appendChild(im); }
+      else { art.className = "fan__art fan__art--none"; art.innerHTML = '<img src="../assets/img/logo-white.png" alt="">'; }
+      playsLine(d.state === "used_up" ? 0 : d.plays_left);
+      $("play").dataset.left = d.plays_left;
+      show("ok");
+    }).catch(function () { gone("We couldn't load this right now.", "Please try again in a minute."); });
+
+    $("play").addEventListener("click", function () {
+      var btn = $("play"), audio = $("audio"), note = $("note");
+      btn.disabled = true; note.textContent = "";
+      // Each press asks the server for a short-lived stream address and counts one play.
+      ART_API.fn("listen-play", { token: token }).then(function (r) {
+        audio.src = r.url; audio.hidden = false;
+        playsLine(Math.max(0, Number(btn.dataset.left) - 1));
+        btn.dataset.left = Math.max(0, Number(btn.dataset.left) - 1);
+        $("playWrap").hidden = true;
+        return audio.play().catch(function () { /* autoplay blocked: the controls are there */ });
+      }).catch(function () {
+        btn.disabled = false;
+        note.textContent = "We couldn't start the track. Please try again.";
+      });
+    });
+    // let them press Play again for another listen once the track ends
+    $("audio").addEventListener("ended", function () {
+      if (Number($("play").dataset.left) > 0) { $("play").disabled = false; $("playWrap").hidden = false; $("play").lastChild.textContent = "Play again"; }
+    });
+    $("audio").addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  })();
+  </script>
+</body>
+</html>
