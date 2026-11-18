@@ -320,3 +320,10 @@ dialog::backdrop{background:rgba(23,18,26,.45)}
 .row--link:hover .strong{text-decoration:underline}
 .row--link .row__side{white-space:nowrap;font-size:13px}
 @media (max-width:520px){.row--link{flex-direction:column;align-items:flex-start;gap:2px}}
+.steps{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.steps li{position:relative;padding-left:26px;font-size:15px}
+.steps li::before{content:"";position:absolute;left:4px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--magenta)}
+.steps--warn li::before{background:var(--warn)}
+.steps .check{font-size:15px}
+.steps li.steps__opt{padding-left:0}
+.steps li.steps__opt::before{display:none}

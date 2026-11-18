@@ -113,7 +113,7 @@
 
   // ---------- dialog
   const dlg = $("#dialog");
-  function openDialog(...kids) { const b = $("#dialogBody"); b.textContent = ""; b.append(...kids); dlg.showModal(); }
+  function openDialog(...kids) { const b = $("#dialogBody"); b.textContent = ""; b.append(...kids.flat(Infinity).filter((k) => k != null && k !== false)); dlg.showModal(); }
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
   const field = (label, input, hint) => h("div", { class: "field" }, h("label", { for: input.id }, label), input, hint && h("div", { class: "hint" }, hint));
   function confirmBox(title, text, actionLabel, onYes) {
@@ -1582,8 +1582,51 @@
       } catch (e) { toast(friendly(e), true); }
     };
 
+    // One confirmed action for release day: says what it will do, then does all of it.
+    const releaseDay = async () => {
+      let p; try { p = await rpc("release_day_preview", { p_id: id }); } catch (e) { toast(friendly(e), true); return; }
+      const will = [], already = [];
+      if (p.link) (p.link.will_switch_on ? will : p.link.is_live ? already : []).push(p.link.will_switch_on ? `Switch on the smart link “${p.link.title}”, so anyone with the link can use it.` : "The smart link is already on.");
+      if (p.drop) {
+        if (p.drop.will_release) will.push(`Mark the QR drop “${p.drop.title}” as released. Early-listen links and QR codes will send people to the released song instead.`);
+        else if (p.drop.status === "released") already.push("The QR drop is already marked as released.");
+        else already.push(`The QR drop is ${p.drop.status}, not live, so it will be left as it is.`);
+        if (p.drop.already_emailed) already.push("The “it's out now” email has already gone to the fans who scanned it.");
+        else if ((p.drop.will_release || p.drop.status === "released") && !p.drop.fans) already.push("Nobody subscribed has scanned the QR drop, so there's nobody to email.");
+      }
+      const canEmail = p.drop && p.drop.can_email;
+      const send = h("input", { id: "rdSend", type: "checkbox", checked: true });
+      if (p.tasks && (will.length || canEmail)) will.push(p.tasks === 1 ? "Tick off the matching release-day task on the checklist." : "Tick off the matching release-day tasks on the checklist.");
+      const early = p.days_away != null && p.days_away > 0;
+      const blocked = p.problems.length > 0, nothing = !blocked && !will.length && !canEmail;
+      const out = h("div", { class: "note note--err", role: "status" });
+      const go = async (e) => {
+        e.target.disabled = true;
+        try {
+          const res = await rpc("release_day_run", { p_id: id, p_send_email: canEmail ? send.checked : false });
+          if (res.emails) kickSender();
+          dlg.close();
+          toast([res.link_switched_on && "Smart link on", res.drop_released && "Drop released", res.emails && `${nf(res.emails)} ${res.emails === 1 ? "email" : "emails"} sending`].filter(Boolean).join(" · ") || "Done");
+          reload();
+        } catch (err) { e.target.disabled = false; out.textContent = friendly(err); }
+      };
+      openDialog(h("h2", null, "Release day for “" + p.title + "”"),
+        blocked ? [h("p", { class: "muted" }, "A couple of things need sorting out first:"), h("ul", { class: "steps steps--warn" }, p.problems.map((t) => h("li", null, t)))]
+          : nothing ? h("p", { class: "muted" }, "Everything for release day has already been done.")
+          : [h("p", { class: "muted" }, "This will do the following, straight away:"),
+              h("ul", { class: "steps" }, will.map((t) => h("li", null, t)),
+                canEmail && h("li", { class: "steps__opt" }, h("label", { class: "check", for: "rdSend" }, send, h("span", null, `Email the ${p.drop.fans === 1 ? "1 fan" : nf(p.drop.fans) + " fans"} who scanned the QR drop: “${p.email_subject}”.`))))],
+        already.length && !blocked ? h("p", { class: "hint", style: "margin-top:12px" }, already.join(" ")) : null,
+        early && !blocked && !nothing ? h("div", { class: "banner", style: "margin:14px 0 0" }, h("b", null, `Release day is still ${p.days_away === 1 ? "tomorrow" : p.days_away + " days away"}. `), "Doing this now makes the song public early.") : null,
+        canEmail && !blocked ? h("p", { class: "hint", style: "margin-top:12px" }, "You can read or change the email's wording under Email, in “Automatic emails”. Once sent it can't be taken back.") : null,
+        out,
+        h("div", { class: "form__actions", style: "margin-top:20px" },
+          !blocked && !nothing && h("button", { class: "btn btn--grad", type: "button", onclick: go }, "Do it now"),
+          h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, blocked || nothing ? "Close" : "Not yet")));
+    };
+
     show(h("a", { class: "back", href: "#releases" }, "← All releases"),
-      head(r.title, !ro && h("button", { class: "btn btn--ink btn--sm", onclick: () => editTask(null) }, "Add task")),
+      head(r.title, !ro && [(data.drop || data.smart_link) && h("button", { class: "btn btn--grad btn--sm", onclick: releaseDay }, "Release day…"), h("button", { class: "btn btn--ink btn--sm", onclick: () => editTask(null) }, "Add task")]),
       h("section", { class: "panel" }, h("div", { class: "statusbar" },
         h("div", null, h("span", { class: "tag " + (data.days_away != null && data.days_away >= 0 ? "tag--live" : "") }, countdown(data.days_away)),
           h("p", { class: "muted", style: "margin-top:8px" }, (r.release_date ? fmtDay(r.release_date) + " · " : "") + `${done} of ${data.tasks.length} tasks done`)),
