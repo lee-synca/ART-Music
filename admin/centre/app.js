@@ -1664,6 +1664,36 @@
           h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, blocked || nothing ? "Close" : "Not yet")));
     };
 
+    // A first draft of the release email and three captions, written by AI from this
+    // release's details. Nothing is sent or posted: the manager edits, copies, or
+    // turns the email into a draft.
+    const draftCopy = async (e) => {
+      const btn = e.target; btn.disabled = true; btn.textContent = "Writing…";
+      let d;
+      try { d = await call("/functions/v1/release-draft", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ release_id: id }) }); }
+      catch (err) { toast(err.status === 503 && /connected/.test(err.message) ? "AI drafting isn't connected yet." : err.status === 403 ? "Only a manager can do that." : (err.message && err.message.length < 120 ? err.message : "The draft couldn't be written. Try again."), true); return; }
+      finally { btn.disabled = false; btn.textContent = "Draft email and captions"; }
+      const copy = async (el) => { try { await navigator.clipboard.writeText(el.value); toast("Copied"); } catch (_) { el.focus(); el.select(); toast("Couldn't copy. It's selected, so press Ctrl+C.", true); } };
+      const subject = h("input", { id: "dfSubject", type: "text", maxlength: "200", value: d.email_subject });
+      const body = h("textarea", { id: "dfBody", maxlength: "20000", style: "min-height:200px" }); body.value = d.email_body;
+      const caps = [["caption_teaser", "Caption: teaser, a few days before"], ["caption_release_day", "Caption: release day"], ["caption_story", "Caption: the story behind it"]].map(([k, label]) => {
+        const ta = h("textarea", { id: "df-" + k, maxlength: "2200", style: "min-height:90px" }); ta.value = d[k] || "";
+        return h("div", { class: "field" }, h("label", { for: ta.id }, label), ta, h("div", { class: "form__actions" }, h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: () => copy(ta) }, "Copy caption")));
+      });
+      const toEmail = async () => {
+        try { const mid = await rpc("campaign_save", { p_id: null, p_subject: subject.value, p_body: body.value, p_segment: {} }); dlg.close(); toast("Saved as an email draft. Check it before sending."); location.hash = "#mail/" + mid; }
+        catch (err) { toast(friendly(err), true); }
+      };
+      openDialog(h("h2", null, "A first draft"),
+        h("div", { class: "banner" }, DEV ? [h("b", null, "Test mode. "), "This is set wording, not real AI writing. Live, it's written from the release's title, date and notes."]
+          : [h("b", null, "Written by AI as a starting point. "), "Check every fact and make it sound like A.R.T before using it. Nothing has been sent or posted."]),
+        field("Email subject", subject), field("Email message", body, "{{first_name}} becomes each fan's name when it's sent."),
+        h("div", { class: "form__actions", style: "margin-bottom:18px" }, h("button", { class: "btn btn--grad btn--sm", type: "button", onclick: toEmail }, "Save as an email draft"),
+          h("button", { class: "btn btn--soft btn--sm", type: "button", onclick: () => copy(body) }, "Copy message")),
+        caps,
+        h("div", { class: "form__actions", style: "margin-top:8px" }, h("button", { class: "btn btn--soft", type: "button", onclick: () => dlg.close() }, "Close")));
+    };
+
     show(h("a", { class: "back", href: "#releases" }, "← All releases"),
       head(r.title, !ro && [(data.drop || data.smart_link) && h("button", { class: "btn btn--grad btn--sm", onclick: releaseDay }, "Release day…"), h("button", { class: "btn btn--ink btn--sm", onclick: () => editTask(null) }, "Add task")]),
       h("section", { class: "panel" }, h("div", { class: "statusbar" },
@@ -1681,8 +1711,9 @@
         field("Title", f.title),
         h("div", { class: "grid2" }, field("Release date", f.date, "Changing this moves every unfinished task by the same number of days."), field("Type", f.kind)),
         h("div", { class: "grid2" }, field("QR drop for early listens", f.drop), field("Smart link", f.link)),
-        field("Notes", f.notes),
+        field("Notes", f.notes, ro ? null : "What the song is about, who's on it, why it matters. The AI draft below is written from these, so save them first."),
         !ro && h("div", { class: "form__actions" }, h("button", { class: "btn btn--grad", onclick: save }, "Save changes"),
+          h("button", { class: "btn btn--soft", type: "button", onclick: draftCopy }, "Draft email and captions"),
           h("button", { class: "btn btn--danger btn--sm", style: "margin-left:auto", onclick: () => confirmBox("Delete this release plan?", "The checklist will be deleted. The QR drop and smart link are not affected.", "Delete plan",
             async () => { try { await rpc("release_delete", { p_id: id }); toast("Deleted"); location.hash = "#releases"; } catch (e) { toast(friendly(e), true); } }) }, "Delete plan"))));
   }
