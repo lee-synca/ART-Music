@@ -193,6 +193,12 @@
       <div class="wrap hero__content">
         <h1 class="hero__title">Three voices. One&nbsp;harmony.</h1>
         <div class="hero__aside">
+          <a class="glass hero__album" href="#latest">
+            <span class="hero__album-badge" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+            <span class="hero__album-txt"><strong>New album out now</strong>It’s Complicated · 10 tracks</span>
+          </a>
           <p class="hero__tag">3&#8209;piece harmony · R&amp;B · Poly reggae. From Wellington, Aotearoa.</p>
           <div class="hero__socials">
             <a href="https://open.spotify.com/artist/6cJ05UAQ2Yab1UBcf5CrBU" class="glass social-icon" aria-label="A.R.T on Spotify" target="_blank" rel="noopener">
@@ -245,25 +251,50 @@
       </div>
     </section>
 
-    <!-- ================= LATEST ================= -->
-    <section class="latest" id="latest">
+    <!-- ================= ALBUM FEATURE (latest) ================= -->
+    <section class="albumft" id="latest" aria-labelledby="albumft-title">
       <div class="wrap">
-        <div class="card latest__card">
-          <div class="latest__cover">
-            <!-- AUTO:LATEST-COVER --><img src="https://i.scdn.co/image/ab67616d0000b2736f423063753443b4ce78b13a" alt="A.R.T — It’s Complicated album cover" width="640" height="640"><!-- /AUTO:LATEST-COVER -->
-          </div>
-          <div class="latest__body">
-            <div class="label label--coral">New Album · 2026</div>
-            <h2>The new album is here.</h2>
-            <p>A.R.T’s brand-new 10-track album <strong><!-- AUTO:LATEST-NAME -->It’s Complicated<!-- /AUTO:LATEST-NAME --></strong> is out now. Stream it on Spotify, or catch up on the 2026 singles below.</p>
-            <div class="latest__actions">
-              <!-- AUTO:LATEST-LINK --><a class="btn btn--grad" href="https://open.spotify.com/album/1pIVnmD5WGZ0MeyUkkM1GY" target="_blank" rel="noopener">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Listen to It’s Complicated
-              </a><!-- /AUTO:LATEST-LINK -->
-              <a class="btn btn--soft" href="#connect">Remind me</a>
+        <div class="albumft__panel">
+          <div class="albumft__glow" aria-hidden="true"></div>
+
+          <div class="albumft__stage">
+            <div class="albumft__disc" aria-hidden="true">
+              <span class="albumft__hole"></span>
             </div>
-            <p class="latest__also">Also on <a href="https://music.apple.com/nz/artist/a-r-t/1566815969" target="_blank" rel="noopener">Apple Music</a> · <a href="https://music.youtube.com/channel/UCDyeo3YJV4FashJvxd60JGQ" target="_blank" rel="noopener">YouTube Music</a> · <a href="https://www.youtube.com/@ARTMusicNZ" target="_blank" rel="noopener">YouTube</a></p>
+            <div class="albumft__cover">
+              <!-- AUTO:LATEST-COVER --><img src="https://i.scdn.co/image/ab67616d0000b2736f423063753443b4ce78b13a" alt="A.R.T — It’s Complicated album cover" width="640" height="640"><!-- /AUTO:LATEST-COVER -->
+            </div>
           </div>
+
+          <div class="albumft__body">
+            <!-- AUTO:LATEST-ALBUMINFO -->
+            <div class="albumft__kicker"><span class="albumft__pulse"></span>New album · Out now</div>
+            <h2 class="albumft__title" id="albumft-title"><!-- AUTO:LATEST-NAME -->It’s Complicated<!-- /AUTO:LATEST-NAME --></h2>
+            <p class="albumft__meta">10 tracks · A.R.T · IKON Music · 2026</p>
+            <!-- /AUTO:LATEST-ALBUMINFO -->
+
+            <div class="albumft__actions">
+              <!-- AUTO:LATEST-LINK --><a class="btn btn--grad" href="https://open.spotify.com/album/1pIVnmD5WGZ0MeyUkkM1GY" target="_blank" rel="noopener">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play on Spotify
+              </a><!-- /AUTO:LATEST-LINK -->
+              <a class="btn btn--glassline" href="#watch">Watch the videos</a>
+            </div>
+
+            <p class="albumft__also">Also on <a href="https://music.apple.com/nz/artist/a-r-t/1566815969" target="_blank" rel="noopener">Apple Music</a> · <a href="https://music.youtube.com/channel/UCDyeo3YJV4FashJvxd60JGQ" target="_blank" rel="noopener">YouTube Music</a></p>
+          </div>
+
+          <!-- AUTO:LATEST-TRACKS --><ol class="albumft__tracks" aria-label="It’s Complicated — full tracklist">
+            <li><span class="albumft__n">01</span><span class="albumft__t">Slow Down</span></li>
+            <li><span class="albumft__n">02</span><span class="albumft__t">Givin’ It Up <em>feat. Keniye</em></span></li>
+            <li><span class="albumft__n">03</span><span class="albumft__t">Look At Me <em>feat. Tomorrow People</em></span></li>
+            <li><span class="albumft__n">04</span><span class="albumft__t">Make Me Believe <em>feat. Sammy Johnson</em></span></li>
+            <li><span class="albumft__n">05</span><span class="albumft__t">Oh So Good</span></li>
+            <li><span class="albumft__n">06</span><span class="albumft__t">A Wedding Song</span></li>
+            <li><span class="albumft__n">07</span><span class="albumft__t">Die From A Broken Heart <em>feat. MITI</em></span></li>
+            <li><span class="albumft__n">08</span><span class="albumft__t">I Wish It Would</span></li>
+            <li><span class="albumft__n">09</span><span class="albumft__t">Over Now <em>The Ikonics Remix</em></span></li>
+            <li><span class="albumft__n">10</span><span class="albumft__t">Look At Me <em>R&amp;B Remix</em></span></li>
+          </ol><!-- /AUTO:LATEST-TRACKS -->
         </div>
       </div>
     </section>

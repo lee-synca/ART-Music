@@ -134,14 +134,26 @@ for (const a of fresh) {
   }
 
   known.releases.push({ id: full.id, name: full.name, date: full.release_date, type: full.album_type });
-  if (isSingle) latest = { name: full.name, link, cover640: (full.images[0] || {}).url || cover };
+  if (isSingle) latest = { name: full.name, link, cover640: (full.images[0] || {}).url || cover, year, feats };
 }
 
 if (fresh.length) changed = true;
 
-// 5) point the "latest drop" card at the newest single
+// 5) point the album-feature card at the newest single.
+//    The feature (section.albumft) is an album-launch treatment, so a single-swap
+//    rewrites the whole info block to single-appropriate copy and clears the
+//    album tracklist — keeping the layout (cover + CTA) intact. Markers kept:
+//    LATEST-COVER (bare <img>), LATEST-NAME (title text), LATEST-LINK (.btn--grad),
+//    LATEST-ALBUMINFO (kicker + title + meta), LATEST-TRACKS (the <ol>, emptied).
 if (latest) {
+  const singleMeta = `Single · ${latest.year}${latest.feats && latest.feats.length ? " · with " + esc(latest.feats.join(", ")) : " · First Thursdays"}`;
   html = html
+    .replace(/<!-- AUTO:LATEST-ALBUMINFO -->[\s\S]*?<!-- \/AUTO:LATEST-ALBUMINFO -->/,
+      `<!-- AUTO:LATEST-ALBUMINFO -->
+            <div class="albumft__kicker"><span class="albumft__pulse"></span>New single · Out now</div>
+            <h2 class="albumft__title" id="albumft-title"><!-- AUTO:LATEST-NAME -->${esc(latest.name)}<!-- /AUTO:LATEST-NAME --></h2>
+            <p class="albumft__meta">${singleMeta}</p>
+            <!-- /AUTO:LATEST-ALBUMINFO -->`)
     .replace(/<!-- AUTO:LATEST-NAME -->[\s\S]*?<!-- \/AUTO:LATEST-NAME -->/,
       `<!-- AUTO:LATEST-NAME -->${esc(latest.name)}<!-- /AUTO:LATEST-NAME -->`)
     .replace(/<!-- AUTO:LATEST-COVER -->[\s\S]*?<!-- \/AUTO:LATEST-COVER -->/,
@@ -149,7 +161,9 @@ if (latest) {
     .replace(/<!-- AUTO:LATEST-LINK -->[\s\S]*?<!-- \/AUTO:LATEST-LINK -->/,
       `<!-- AUTO:LATEST-LINK --><a class="btn btn--grad" href="${attr(latest.link)}" target="_blank" rel="noopener">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play ${esc(latest.name)}
-              </a><!-- /AUTO:LATEST-LINK -->`);
+              </a><!-- /AUTO:LATEST-LINK -->`)
+    .replace(/<!-- AUTO:LATEST-TRACKS -->[\s\S]*?<!-- \/AUTO:LATEST-TRACKS -->/,
+      `<!-- AUTO:LATEST-TRACKS --><!-- /AUTO:LATEST-TRACKS -->`);
   console.log(`Latest drop is now: ${latest.name}`);
 }
 
