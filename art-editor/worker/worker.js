@@ -15,6 +15,8 @@
      Variables: GH_OWNER, GH_REPO, GH_BRANCH, SITE_DIR, ALLOWED_ORIGIN
      Optional, to accept Control Centre logins:
        Variables: SUPABASE_URL (https://xxxx.supabase.co), SUPABASE_KEY (the publishable key)
+     Optional, to let the Ikon CRM put gigs on the site:
+       Secret: CRM_KEY (a long random string, 32+ characters; the same value is saved in the CRM)
    Binding (for auto-fill):  Workers AI, variable name  AI
    ============================================================ */
 
@@ -62,6 +64,75 @@ async function isCentreManager(env, token) {
     const rows = await r.json();
     return Array.isArray(rows) && rows.length === 1 && rows[0].role === "manager";
   } catch { return false; }
+}
+
+// The Ikon CRM signs in with its own key (CRM_KEY), never with the editor password.
+function isCrm(env, token) {
+  return !!(env.CRM_KEY && env.CRM_KEY.length >= 32 && token && safeEqual(token, env.CRM_KEY));
+}
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+// A gig's date as YYYY-MM-DD: the CRM's own "date", or read from a hand-written
+// date like "19–20 February 2027" (its first day). Empty if it can't be read.
+function dateOf(x) {
+  if (!x) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(x.date || "")) return x.date;
+  const m = String(x.date_display || "").match(/(\d{1,2})(?:\s*[–-]\s*\d{1,2})?\s+([A-Za-z]+)\s+(\d{4})/);
+  const mon = m ? MONTHS.findIndex((n) => n.startsWith(m[2].toLowerCase().slice(0, 3))) : -1;
+  return mon < 0 ? "" : `${m[3]}-${String(mon + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+}
+
+/*
+ * One gig from the Ikon CRM: added, updated or taken off. Gigs the CRM manages
+ * carry "crm_id" (the CRM's booking id) and an ISO "date"; the rest of the
+ * list, added by hand, is left exactly as it is. New CRM gigs go in date order
+ * among the other dated gigs.
+ */
+async function crmEvent(env, body) {
+  const crmId = String(body.crm_id || "");
+  if (!/^[0-9a-f-]{36}$/i.test(crmId)) return { status: 400, out: { error: "Missing gig id" } };
+  const dir = env.SITE_DIR ? env.SITE_DIR + "/" : "";
+  const path = dir + TYPE_PATHS.events;
+  const data = (await ghGetJson(env, path)) || { events: [] };
+  const list = Array.isArray(data.events) ? data.events : [];
+  const at = list.findIndex((e) => e && e.crm_id === crmId);
+
+  if (body.action === "remove") {
+    if (at < 0) return { status: 200, out: { ok: true, changed: false } };
+    list.splice(at, 1);
+    await ghPut(env, path, utf8ToB64(JSON.stringify({ events: list }, null, 2) + "\n"), "Ikon CRM: take a gig off the site");
+    return { status: 200, out: { ok: true, changed: true } };
+  }
+  if (body.action !== "upsert") return { status: 400, out: { error: "Unknown action" } };
+
+  const e = body.event || {};
+  const str = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  const ev = {
+    crm_id: crmId,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") ? e.date : "",
+    eyebrow: str(e.eyebrow, 60) || "Upcoming",
+    name: str(e.name, 160),
+    date_display: str(e.date_display, 80),
+    venue: str(e.venue, 160),
+    lineup: str(e.lineup, 600),
+    poster: str(e.poster, 300),
+    poster_alt: str(e.poster_alt, 200) || "Event poster",
+    tickets_url: str(e.tickets_url, 500),
+  };
+  if (!ev.name || !ev.poster) return { status: 400, out: { error: "A gig needs a name and a poster" } };
+  if (at >= 0) {
+    if (JSON.stringify(list[at]) === JSON.stringify(ev)) return { status: 200, out: { ok: true, changed: false } };
+    list[at] = ev;
+  } else {
+    let i = list.length;
+    if (ev.date) {
+      const later = list.findIndex((x) => { const d = dateOf(x); return d && d > ev.date; });
+      if (later >= 0) i = later;
+    }
+    list.splice(i, 0, ev);
+  }
+  await ghPut(env, path, utf8ToB64(JSON.stringify({ events: list }, null, 2) + "\n"), (at >= 0 ? "Ikon CRM: update gig " : "Ikon CRM: add gig ") + ev.name);
+  return { status: 200, out: { ok: true, changed: true } };
 }
 
 function cors(env) {
@@ -226,7 +297,7 @@ export default {
     try {
       // Unauthenticated health/version check.
       if (url.pathname === "/api/version") {
-        return json(env, 200, { version: "2026-11-18", aiBound: !!env.AI, centreLogin: !!(env.SUPABASE_URL && env.SUPABASE_KEY), endpoints: ["login", "load", "save", "upload", "parse-url", "parse-poster"] });
+        return json(env, 200, { version: "2026-12-04", aiBound: !!env.AI, centreLogin: !!(env.SUPABASE_URL && env.SUPABASE_KEY), crmSync: !!(env.CRM_KEY && env.CRM_KEY.length >= 32), endpoints: ["login", "load", "save", "upload", "parse-url", "parse-poster", "crm/event"] });
       }
       if (url.pathname === "/api/login" && request.method === "POST") {
         const { password } = await request.json();
@@ -236,7 +307,16 @@ export default {
       }
 
       const auth = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-      if (!(await validSession(env, auth)) && !(await isCentreManager(env, auth))) return json(env, 401, { error: "Not logged in" });
+      // The CRM's key only reaches its own two endpoints: posting gigs and uploading their posters.
+      if (isCrm(env, auth)) {
+        if (url.pathname === "/api/crm/event" && request.method === "POST") {
+          const r = await crmEvent(env, await request.json());
+          return json(env, r.status, r.out);
+        }
+        if (url.pathname !== "/api/upload") return json(env, 403, { error: "Not allowed" });
+      } else if (!(await validSession(env, auth)) && !(await isCentreManager(env, auth))) {
+        return json(env, 401, { error: "Not logged in" });
+      }
 
       if (url.pathname === "/api/load" && request.method === "POST") {
         const { type } = await request.json();
