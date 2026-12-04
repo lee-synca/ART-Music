@@ -71,9 +71,6 @@
     .ic-credits dd { margin: 0; }
     .ic-cta { display: flex; gap: 12px; flex-wrap: wrap; }
     @media (max-width: 960px) { .ic-head .hero__topbar { height: 68px; } .ic-section { padding-top: 40px; } .ic-credits { grid-template-columns: 1fr; gap: 2px; } .ic-credits dd { margin-bottom: 10px; } }
-      .hub-hero { background: var(--ink); color: #fff; padding: 56px 0 64px; }
-    .hub-hero h1 { font-size: clamp(34px, 4.6vw, 68px); }
-    .hub-hero p { margin-top: 18px; font-size: 16.5px; line-height: 1.6; color: rgba(255,255,255,.88); max-width: 62ch; }
     .hub-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
     .hub-card { display: block; color: var(--ink); transition: transform .2s; }
     .hub-card:hover { transform: translateY(-3px); }
@@ -82,7 +79,7 @@
     .hub-singles .ic-list { max-width: 760px; }
     .hub-singles li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
     .hub-singles li a.textlink { margin-left: auto; }
-    @media (max-width: 960px) { .hub-grid { grid-template-columns: 1fr; } .hub-hero { padding: 40px 0 44px; } }
+    @media (max-width: 960px) { .hub-grid { grid-template-columns: 1fr; } }
   </style>
 
 <script type="application/ld+json">
@@ -159,7 +156,7 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="ic-head">
+  <header class="ic-head ab-head">
     <div class="wrap hero__topbar">
       <a href="/"><img class="hero__logo" src="/assets/img/logo-white.png" alt="A.R.T" width="640" height="233"></a>
       <div class="hero__nav">
@@ -180,10 +177,17 @@
 
   <main id="main">
 
-    <section class="hub-hero" aria-labelledby="hub-title">
-      <div class="wrap">
-        <h1 id="hub-title">A.R.T music — albums, EPs and singles</h1>
-        <p>A.R.T are a Wellington R&amp;B, island soul and Poly reggae vocal trio. Start with the debut album <a class="textlink" href="/music/its-complicated/" style="color:#fff;text-decoration:underline">It’s Complicated</a> (December 2026), explore the EPs <a class="textlink" href="/music/blank-canvas/" style="color:#fff;text-decoration:underline">Blank Canvas</a> and <a class="textlink" href="/music/nanas-garage/" style="color:#fff;text-decoration:underline">Nana’s Garage</a>, or browse the standalone singles below.</p>
+    <section class="ab-hero" aria-labelledby="hub-title">
+      <picture class="ab-hero__img">
+        <source media="(max-width: 760px)" srcset="/assets/img/hero-album-mobile.jpg" width="1300" height="1300">
+        <img src="/assets/img/hero-album.jpg" alt="Anastasia, Rosetta and T-R3X of A.R.T in white dresses, walking out of the sea at sunset" width="2400" height="2400" fetchpriority="high">
+      </picture>
+      <div class="ab-hero__wash" aria-hidden="true"></div>
+      <div class="wrap ab-hero__inner">
+        <div class="label label--onpink">Albums · EPs · Singles</div>
+        <h1 id="hub-title">A.R.T music</h1>
+        <p class="ab-hero__lede">Start with the debut album <a href="/music/its-complicated/">It’s Complicated</a>, explore the EPs <a href="/music/blank-canvas/">Blank Canvas</a> and <a href="/music/nanas-garage/">Nana’s Garage</a>, or browse the standalone singles below.</p>
+        <div class="glass ab-hero__chip">Anastasia · Rosetta · T&#8209;R3X</div>
       </div>
     </section>
 

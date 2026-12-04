@@ -40,15 +40,6 @@
   <link rel="stylesheet" href="/css/styles.css">
   <style>
     /* ---- Live page ---- */
-    .lv-head { position: absolute; inset: 0 0 auto; z-index: 3; background: transparent; }
-    .lv-head .hero__topbar { height: 96px; }
-    .lv-hero { position: relative; min-height: min(62vh, 560px); display: flex; align-items: flex-end; color: #fff; overflow: hidden; background: var(--ink); }
-    .lv-hero__img, .lv-hero__img img { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .lv-hero__img img { object-fit: cover; object-position: 50% 30%; }
-    .lv-hero__wash { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(23,18,26,.6) 0%, rgba(23,18,26,.35) 35%, rgba(23,18,26,.9) 100%); }
-    .lv-hero__inner { position: relative; z-index: 2; width: 100%; padding: 140px 0 64px; }
-    .lv-hero h1 { font-size: clamp(44px, 7.4vw, 112px); letter-spacing: -.045em; line-height: .94; margin: 18px 0 20px; }
-    .lv-hero__lede { font-size: clamp(17px, 1.6vw, 20px); max-width: 50ch; color: rgba(255,255,255,.9); }
 
     .lv-block { padding: 80px 0 16px; }
     .lv-event { scroll-margin-top: 24px; }
@@ -63,8 +54,6 @@
     .lv-book .btn--white { height: 52px; padding: 0 28px; font-size: 15px; }
 
     @media (max-width: 960px) {
-      .lv-head .hero__topbar { height: 68px; }
-      .lv-hero__inner { padding: 110px 0 44px; }
       .lv-block { padding-top: 52px; }
       .lv-empty { padding: 32px 24px; }
       .lv-book .connect__card { padding: 56px 24px; }
@@ -168,7 +157,7 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="ic-head lv-head">
+  <header class="ic-head ab-head">
     <div class="wrap hero__topbar">
       <a href="/"><img class="hero__logo" src="/assets/img/logo-white.png" alt="A.R.T" width="640" height="233"></a>
       <div class="hero__nav">
@@ -189,16 +178,17 @@
 
   <main id="main">
 
-    <section class="lv-hero" aria-labelledby="live-title">
-      <picture class="lv-hero__img">
+    <section class="ab-hero" aria-labelledby="live-title">
+      <picture class="ab-hero__img">
         <source media="(max-width: 760px)" srcset="/assets/img/hero-mobile.jpg" width="1080" height="1620">
         <img src="/assets/img/hero-desktop.jpg" alt="Anastasia, Rosetta and T-R3X of A.R.T in a pink-lit studio portrait" width="1920" height="1200" fetchpriority="high">
       </picture>
-      <div class="lv-hero__wash" aria-hidden="true"></div>
-      <div class="wrap lv-hero__inner">
-        <div class="label label--onpink">Live · Tour dates</div>
-        <h1 id="live-title">A.R.T live — upcoming shows</h1>
-        <p class="lv-hero__lede">Tour dates, festival slots and tickets for Wellington R&amp;B, island soul and Poly reggae trio A.R.T. This page updates as new shows are announced.</p>
+      <div class="ab-hero__wash" aria-hidden="true"></div>
+      <div class="wrap ab-hero__inner">
+        <div class="label label--onpink">Upcoming shows · Tour dates</div>
+        <h1 id="live-title">A.R.T live</h1>
+        <p class="ab-hero__lede">Tour dates, festival slots and tickets for Wellington R&amp;B, island soul and Poly reggae trio A.R.T. This page updates as new shows are announced.</p>
+        <div class="glass ab-hero__chip">Anastasia · Rosetta · T&#8209;R3X</div>
       </div>
     </section>
 
