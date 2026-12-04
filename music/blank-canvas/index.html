@@ -208,7 +208,7 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="ic-head">
+  <header class="ic-head ab-head">
     <div class="wrap hero__topbar">
       <a href="/"><img class="hero__logo" src="/assets/img/logo-white.png" alt="A.R.T" width="640" height="233"></a>
       <div class="hero__nav">
@@ -229,6 +229,20 @@
 
   <main id="main">
 
+    <section class="ab-hero" aria-labelledby="ep-title">
+      <picture class="ab-hero__img">
+        <source media="(max-width: 760px)" srcset="/assets/img/hero-blankcanvas-mobile.jpg" width="1080" height="1620">
+        <img src="/assets/img/hero-blankcanvas.jpg" alt="A.R.T in all-white outfits, seated on wooden crates in a white studio" width="1920" height="1280" fetchpriority="high">
+      </picture>
+      <div class="ab-hero__wash" aria-hidden="true"></div>
+      <div class="wrap ab-hero__inner">
+        <div class="label label--onpink">A.R.T · EP · 2026</div>
+        <h1 id="ep-title">Blank Canvas</h1>
+        <p class="ab-hero__lede">6 tracks · Released Thursday 5 March 2026 · R&amp;B · Island influences</p>
+        <div class="glass ab-hero__chip">Anastasia · Rosetta · T&#8209;R3X</div>
+      </div>
+    </section>
+
     <section class="albumft" id="album" aria-labelledby="albumft-title">
       <div class="wrap">
         <div class="albumft__panel">
@@ -239,14 +253,13 @@
               <span class="albumft__hole"></span>
             </div>
             <div class="albumft__cover">
-              <img src="/assets/img/ep-blankcanvas.jpg" alt="Blank Canvas EP cover by A.R.T" width="640" height="640" fetchpriority="high">
+              <img src="/assets/img/ep-blankcanvas.jpg" alt="Blank Canvas EP cover by A.R.T" width="640" height="640" loading="lazy">
             </div>
           </div>
 
           <div class="albumft__body">
             <div class="albumft__kicker"><span class="albumft__pulse"></span>EP · 2026</div>
-            <h1 class="albumft__title" id="albumft-title">Blank Canvas — the EP by A.R.T</h1>
-            <p class="albumft__meta">6 tracks · Released Thursday 5 March 2026 · R&amp;B · Island influences</p>
+            <h2 class="albumft__title" id="albumft-title">Listen to Blank Canvas</h2>
             <p class="albumft__lede"><strong>Blank Canvas</strong> is a six-track EP from A.R.T, the Wellington vocal trio of Anastasia, Rosetta and T-R3X. Released on 5 March 2026, it is a fresh start for the group, blending R&amp;B with island influences and three-part harmonies. It features “Over Now”, “Rain”, “Why Don’t We” and the focus track “Full Attention”.</p>
 
             <div class="albumft__actions">
