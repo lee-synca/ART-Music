@@ -777,11 +777,15 @@
             <div class="label label--onpink">Join First Thursdays</div>
             <h2>Never miss a drop.</h2>
             <p>One email a month — new music, shows and behind-the-scenes from Anastasia, Rosetta &amp; T&#8209;R3X.</p>
-            <!-- Interim signup: opens an email to management. Swap for Mailchimp/Beehiiv embed when ready. -->
-            <form class="connect__form" id="signup">
+            <!-- Signup: emails each subscriber to ikonmusicnz@gmail.com via FormSubmit (no account/key). Swap for Mailchimp/Beehiiv embed when ready. -->
+            <form class="connect__form" id="signup" action="https://formsubmit.co/ajax/ikonmusicnz@gmail.com" method="POST">
               <input type="email" name="email" aria-label="Email address" placeholder="you@email.com" required>
+              <input type="hidden" name="_subject" value="New First Thursdays signup — artmusic.co.nz">
+              <input type="hidden" name="_template" value="table">
+              <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
               <button class="btn btn--ink" type="submit">Subscribe</button>
             </form>
+            <p class="connect__msg" id="signup-msg" role="status" aria-live="polite" hidden></p>
             <div class="connect__socials">
               <a href="https://www.instagram.com/a.r.tmusic" class="glass social-chip" target="_blank" rel="noopener">Instagram</a>
               <a href="https://www.tiktok.com/@a.r.t_musicnz" class="glass social-chip" target="_blank" rel="noopener">TikTok</a>
@@ -808,16 +812,45 @@
   </footer>
 
   <script>
-    // Interim signup: opens the visitor's mail app addressed to management.
-    // Replace this (and the form above) with a real newsletter embed when one exists.
-    document.getElementById('signup').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var email = this.email.value.trim();
-      if (!email) return;
-      location.href = 'mailto:ikonmusicnz@gmail.com'
-        + '?subject=' + encodeURIComponent('First Thursdays signup')
-        + '&body=' + encodeURIComponent('Please add me to the A.R.T mailing list: ' + email);
-    });
+    // Signup: posts the email to FormSubmit, which forwards each one to ikonmusicnz@gmail.com.
+    // No page reload — shows an inline confirmation. (First-ever submission needs a one-time
+    // "Activate" click in the ikonmusicnz inbox; after that, signups just arrive.)
+    (function () {
+      var form = document.getElementById('signup');
+      var msg = document.getElementById('signup-msg');
+      if (!form) return;
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = form.email.value.trim();
+        if (!email) return;
+        if (form._honey && form._honey.value) return; // spam honeypot
+        var btn = form.querySelector('button[type=submit]');
+        var label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+        fetch(form.action, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ email: email, _subject: 'New First Thursdays signup — artmusic.co.nz', _template: 'table' })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (data && (data.success === 'true' || data.success === true)) {
+              form.style.display = 'none';
+              msg.hidden = false;
+              msg.textContent = "Thanks — you're on the list ✓";
+            } else {
+              throw new Error('not ok');
+            }
+          })
+          .catch(function () {
+            btn.disabled = false;
+            btn.textContent = label;
+            msg.hidden = false;
+            msg.textContent = 'Hmm, that didn’t go through — email ikonmusicnz@gmail.com and we’ll add you.';
+          });
+      });
+    })();
   </script>
 
   <script>
