@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <!-- Google tag (gtag.js) — Google Analytics (GA4) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-68S2EBHCCG"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
     gtag('config', 'G-68S2EBHCCG');
+    // load the analytics library after the page, so it doesn't compete with the hero image
+    window.addEventListener('load', function () { var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-68S2EBHCCG'; document.head.appendChild(s); });
   </script>
 
   <title>A.R.T — Official Site | Wellington R&amp;B &amp; Poly Reggae Trio</title>
@@ -331,7 +332,7 @@
       <div class="wrap">
         <div class="section-head">
           <h2>The music</h2>
-          <p>From viral covers to originals with IKON Music — harmony-led R&amp;B carrying Pacific stories.</p>
+          <p>From viral covers to originals with IKON Music — harmony-led R&amp;B carrying Pacific stories. <a class="textlink" href="/music/">All releases&nbsp;&rarr;</a></p>
         </div>
 
         <div class="music__grid">
@@ -780,7 +781,7 @@
           <div class="card event"><a class="event__poster" style="background-image:url(&quot;assets/img/event-sound-collective.jpg&quot;)" href="assets/img/event-sound-collective.jpg" target="_blank" rel="noopener" aria-label="View the Sound Collective poster"><img src="assets/img/event-sound-collective.jpg" alt="Sound Collective festival poster — Saturday 20 February 2027, Broadwater Parklands, Gold Coast" loading="lazy"></a><div class="event__body"><div class="label label--coral">Festival · Saturday 20 Feb</div><h3 class="event__name">Sound Collective</h3><div class="event__date">Saturday 20 February 2027</div><div class="event__venue">Broadwater Parklands, Gold Coast</div><p class="event__lineup">A.R.T join Maoli, Stan Walker, Katchafire, Arrested Development, SOJA, Bradamon Band, RIAH &amp; more at the first Sound Collective, Broadwater Parklands, Gold Coast.</p><div class="event__actions"><a class="btn btn--ink" href="https://megatix.com.au/events/sound-collective" target="_blank" rel="noopener">Tickets</a><a class="btn btn--soft" href="#connect">Get show alerts</a></div></div></div>
           <div class="card event event--past"><a class="event__poster" style="background-image:url(&quot;assets/img/event-night-with-art.jpg&quot;)" href="assets/img/event-night-with-art.jpg" target="_blank" rel="noopener" aria-label="View the A Night With A.R.T poster"><img src="assets/img/event-night-with-art.jpg" alt="A Night With A.R.T album release party poster — with support from OCE, Saturday 21 November 2026, The Rogue &amp; Vagabond, Wellington, 9PM" loading="lazy"><span class="event__banner">Past show</span></a><div class="event__body"><div class="label label--past">Past show</div><h3 class="event__name">A Night With A.R.T</h3><div class="event__date">Saturday 21 November 2026</div><div class="event__venue">The Rogue &amp; Vagabond, Wellington</div><p class="event__lineup">A.R.T celebrate their album release live in their home city, with support from OCE. 9PM at The Rogue &amp; Vagabond, Wellington.</p><div class="event__actions"><a class="btn btn--soft" href="#connect">Get show alerts</a></div></div></div>
           <!-- /AUTO:EVENTS --></div>
-        <p class="live__booking">More shows announced soon. Booking &amp; management — <a href="mailto:ikonmusicnz@gmail.com">ikonmusicnz@gmail.com</a></p>
+        <p class="live__booking"><a href="/live/">All shows &amp; tour dates&nbsp;&rarr;</a> · More shows announced soon. Booking &amp; management — <a href="mailto:ikonmusicnz@gmail.com">ikonmusicnz@gmail.com</a></p>
       </div>
     </section>
 

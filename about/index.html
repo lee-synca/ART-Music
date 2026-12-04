@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <!-- Google tag (gtag.js) — Google Analytics (GA4) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-68S2EBHCCG"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
     gtag('config', 'G-68S2EBHCCG');
+    // load the analytics library after the page, so it doesn't compete with the hero image
+    window.addEventListener('load', function () { var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-68S2EBHCCG'; document.head.appendChild(s); });
   </script>
 
   <title>About A.R.T — FAQ | Wellington R&amp;B &amp; Poly Reggae Trio</title>
@@ -186,11 +187,11 @@
       <a href="/"><img class="hero__logo" src="/assets/img/logo-white.png" alt="A.R.T" width="640" height="233"></a>
       <div class="hero__nav">
         <nav aria-label="Main">
-          <a href="/#music">Music</a>
+          <a href="/music/">Music</a>
           <a href="/#watch">Watch</a>
           <a href="/#story">Story</a>
           <a href="/#news">News</a>
-          <a href="/#live">Live</a>
+          <a href="/live/">Live</a>
           <a href="/#connect">Connect</a>
         </nav>
         <a class="btn btn--white" href="https://open.spotify.com/artist/6cJ05UAQ2Yab1UBcf5CrBU" target="_blank" rel="noopener">

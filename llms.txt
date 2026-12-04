@@ -14,7 +14,10 @@
 ## Site
 - [Home](https://artmusic.co.nz/): music, videos, story, news and upcoming shows
 - [About A.R.T](https://artmusic.co.nz/about/): quick answers on who A.R.T are, awards, the new album and booking
-- [Upcoming shows](https://artmusic.co.nz/#live)
+- [Upcoming shows and tour dates](https://artmusic.co.nz/live/)
+- [All music](https://artmusic.co.nz/music/): albums, EPs and singles
+- [Blank Canvas EP (2026)](https://artmusic.co.nz/music/blank-canvas/)
+- [Nana's Garage EP (2025)](https://artmusic.co.nz/music/nanas-garage/)
 
 ## Official links
 - [Spotify](https://open.spotify.com/artist/6cJ05UAQ2Yab1UBcf5CrBU)

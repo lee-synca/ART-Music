@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <!-- Google tag (gtag.js) — Google Analytics (GA4) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-68S2EBHCCG"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
     gtag('config', 'G-68S2EBHCCG');
+    // load the analytics library after the page, so it doesn't compete with the hero image
+    window.addEventListener('load', function () { var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-68S2EBHCCG'; document.head.appendChild(s); });
   </script>
 
   <title>It's Complicated — debut album by A.R.T | Wellington R&amp;B Trio</title>
@@ -108,6 +109,7 @@
         "position": 1,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#slow-down",
           "name": "Slow Down",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -119,6 +121,7 @@
         "position": 2,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#givin-it-up",
           "name": "Givin’ It Up",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -131,6 +134,7 @@
         "position": 3,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#look-at-me",
           "name": "Look At Me",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -143,6 +147,7 @@
         "position": 4,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#make-me-believe",
           "name": "Make Me Believe",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -155,6 +160,7 @@
         "position": 5,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#oh-so-good",
           "name": "Oh So Good",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -166,6 +172,7 @@
         "position": 6,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#a-wedding-song",
           "name": "A Wedding Song",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -177,6 +184,7 @@
         "position": 7,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#die-from-a-broken-heart",
           "name": "Die From A Broken Heart",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -189,6 +197,7 @@
         "position": 8,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#i-wish-it-would",
           "name": "I Wish It Would",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -200,6 +209,7 @@
         "position": 9,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#over-now-the-ikonics-remix",
           "name": "Over Now (The Ikonics Remix)",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -211,6 +221,7 @@
         "position": 10,
         "item": {
           "@type": "MusicRecording",
+          "url": "https://artmusic.co.nz/music/its-complicated/#look-at-me-rnb-remix",
           "name": "Look At Me (R&B Remix)",
           "inAlbum": {
             "@id": "https://artmusic.co.nz/music/its-complicated/#album"
@@ -237,7 +248,7 @@
       "@type": "ListItem",
       "position": 2,
       "name": "Music",
-      "item": "https://artmusic.co.nz/#music"
+      "item": "https://artmusic.co.nz/music/"
     },
     {
       "@type": "ListItem",
@@ -257,11 +268,11 @@
       <a href="/"><img class="hero__logo" src="/assets/img/logo-white.png" alt="A.R.T" width="640" height="233"></a>
       <div class="hero__nav">
         <nav aria-label="Main">
-          <a href="/#music">Music</a>
+          <a href="/music/">Music</a>
           <a href="/#watch">Watch</a>
           <a href="/#story">Story</a>
           <a href="/#news">News</a>
-          <a href="/#live">Live</a>
+          <a href="/live/">Live</a>
           <a href="/#connect">Connect</a>
         </nav>
         <a class="btn btn--white" href="https://open.spotify.com/artist/6cJ05UAQ2Yab1UBcf5CrBU" target="_blank" rel="noopener">
@@ -303,16 +314,16 @@
           </div>
 
           <ol class="albumft__tracks" aria-label="It’s Complicated — full tracklist">
-            <li><span class="albumft__n">01</span><span class="albumft__t">Slow Down</span></li>
-            <li><span class="albumft__n">02</span><span class="albumft__t">Givin’ It Up <em>feat. Keniye</em></span></li>
-            <li><span class="albumft__n">03</span><span class="albumft__t">Look At Me <em>feat. Tomorrow People</em></span></li>
-            <li><span class="albumft__n">04</span><span class="albumft__t">Make Me Believe <em>feat. Sammy Johnson</em></span></li>
-            <li><span class="albumft__n">05</span><span class="albumft__t">Oh So Good</span></li>
-            <li><span class="albumft__n">06</span><span class="albumft__t">A Wedding Song</span></li>
-            <li><span class="albumft__n">07</span><span class="albumft__t">Die From A Broken Heart <em>feat. MITI</em></span></li>
-            <li><span class="albumft__n">08</span><span class="albumft__t">I Wish It Would</span></li>
-            <li><span class="albumft__n">09</span><span class="albumft__t">Over Now <em>The Ikonics Remix</em></span></li>
-            <li><span class="albumft__n">10</span><span class="albumft__t">Look At Me <em>R&amp;B Remix</em></span></li>
+            <li id="slow-down"><span class="albumft__n">01</span><span class="albumft__t">Slow Down</span></li>
+            <li id="givin-it-up"><span class="albumft__n">02</span><span class="albumft__t">Givin’ It Up <em>feat. Keniye</em></span></li>
+            <li id="look-at-me"><span class="albumft__n">03</span><span class="albumft__t">Look At Me <em>feat. Tomorrow People</em></span></li>
+            <li id="make-me-believe"><span class="albumft__n">04</span><span class="albumft__t">Make Me Believe <em>feat. Sammy Johnson</em></span></li>
+            <li id="oh-so-good"><span class="albumft__n">05</span><span class="albumft__t">Oh So Good</span></li>
+            <li id="a-wedding-song"><span class="albumft__n">06</span><span class="albumft__t">A Wedding Song</span></li>
+            <li id="die-from-a-broken-heart"><span class="albumft__n">07</span><span class="albumft__t">Die From A Broken Heart <em>feat. MITI</em></span></li>
+            <li id="i-wish-it-would"><span class="albumft__n">08</span><span class="albumft__t">I Wish It Would</span></li>
+            <li id="over-now-the-ikonics-remix"><span class="albumft__n">09</span><span class="albumft__t">Over Now <em>The Ikonics Remix</em></span></li>
+            <li id="look-at-me-rnb-remix"><span class="albumft__n">10</span><span class="albumft__t">Look At Me <em>R&amp;B Remix</em></span></li>
           </ol>
         </div>
       </div>
@@ -367,7 +378,7 @@
         <p class="ic-prose"><a class="textlink" href="/">A.R.T</a> are Anastasia, Rosetta and T-R3X, a vocal trio from Wellington (Porirua) who formed in 2013 and make R&amp;B, island soul and Poly reggae. They won Best Pacific Group at the Pacific Music Awards in 2025 and 2026, Best Pacific Music Video in 2026 for “Over Now”, and the Radio Airplay Award in 2025. <a class="textlink" href="/about/">More about A.R.T</a>.</p>
         <div class="ic-cta">
           <a class="btn btn--grad" href="/#live">See upcoming shows</a>
-          <a class="btn btn--soft" href="/#music">More music</a>
+          <a class="btn btn--soft" href="/music/">More music</a>
           <a class="btn btn--soft" href="/">Back to the homepage</a>
         </div>
       </div>
