@@ -715,9 +715,19 @@ img { max-width: 100%; height: auto; }
 /* ---------- Featured event ---------- */
 
 .event { display: grid; grid-template-columns: 300px 1fr; gap: 0; overflow: hidden; }
-.event__poster { display: block; line-height: 0; background: #000; position: relative; }
+/* The whole poster always shows, whatever its shape. Any space left over is
+   filled with a soft blurred copy of the same poster, so it is never cropped. */
+.event__poster {
+  display: flex; align-items: center; justify-content: center; line-height: 0;
+  background: var(--ink) center / cover no-repeat; position: relative; overflow: hidden;
+}
+.event__poster::before {
+  content: ""; position: absolute; inset: 0;
+  backdrop-filter: blur(22px) brightness(.72) saturate(1.1);
+  -webkit-backdrop-filter: blur(22px) brightness(.72) saturate(1.1);
+}
 .event__poster img {
-  width: 100%; height: 100%; object-fit: cover; display: block;
+  position: relative; width: 100%; height: auto; display: block;
   transition: transform .4s ease, opacity .2s ease;
 }
 .event__poster:hover img { transform: scale(1.03); opacity: .95; }
@@ -739,8 +749,6 @@ img { max-width: 100%; height: auto; }
 
 @media (max-width: 960px) {
   .event { grid-template-columns: 1fr; }
-  .event__poster { max-height: 460px; }
-  .event__poster img { object-position: top; }
   .event__body { padding: 28px 24px; }
   .event__actions { flex-direction: column; }
   .event__actions .btn { width: 100%; }

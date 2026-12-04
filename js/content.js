@@ -43,7 +43,7 @@
       : '<span class="btn btn--ink event__soon" aria-disabled="true">Tickets on sale soon</span>';
     return '' +
       '<div class="card event' + (past ? ' event--past' : '') + '">' +
-        '<a class="event__poster" href="' + attr(ev.poster) + '" target="_blank" rel="noopener" aria-label="View the ' + attr(ev.name) + ' poster">' +
+        '<a class="event__poster" style="background-image:url(&quot;' + attr(encodeURI(ev.poster || "")) + '&quot;)" href="' + attr(ev.poster) + '" target="_blank" rel="noopener" aria-label="View the ' + attr(ev.name) + ' poster">' +
           '<img src="' + attr(ev.poster) + '" alt="' + attr(ev.poster_alt) + '" loading="lazy">' +
           (past ? '<span class="event__banner">Past show</span>' : '') +
         '</a>' +
