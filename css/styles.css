@@ -107,20 +107,105 @@ img { max-width: 100%; height: auto; }
   text-shadow: 0 2px 30px rgba(23, 18, 26, .25);
 }
 .hero__aside { flex: none; max-width: 300px; padding-bottom: 12px; }
-.hero__album {
+/* ---------- Album promo hero (temporary) ----------
+   Switched on by the "hero--album" class on the header; remove that class
+   and the standard pink hero comes straight back. The album cover photograph
+   runs edge to edge, the title is the hand lettering lifted from the back of
+   the sleeve.
+*/
+.hero__release, .hero__scene { display: none; }
+
+.hero--album { --gold: #f6b854; --night: #0a1226; background: var(--night); max-height: 1200px; }
+.hero--album .wrap { max-width: none; padding: 0 clamp(28px, 5vw, 104px); }
+
+/* the photograph: square artwork pinned to the bottom so the horizon and the
+   three of them stay in frame whatever the screen shape */
+.hero--album .hero__scene { display: block; position: absolute; inset: 0; overflow: hidden; }
+.hero--album .hero__scene img {
+  position: absolute; left: 0; bottom: -13%; width: 114%; height: auto; max-width: none; display: block;
+  transform-origin: 56% 68%;
+  animation: hero-settle 2.6s cubic-bezier(.2, .7, .2, 1) both;
+}
+@keyframes hero-settle { from { transform: scale(1.09); filter: brightness(.7); } to { transform: none; filter: none; } }
+/* night at the top for the nav, a little depth on each side for the type */
+.hero--album .hero__wash {
+  background:
+    linear-gradient(90deg, rgba(8, 14, 32, .5), transparent 34%, transparent 78%, rgba(8, 14, 32, .3)),
+    linear-gradient(180deg, rgba(8, 14, 32, .5), transparent 22%, transparent 78%, rgba(6, 9, 18, .55));
+}
+
+.hero--album .hero__bottom { top: 96px; display: flex; }
+.hero--album .hero__content {
+  flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "release release" "title aside";
+  grid-template-rows: 1fr auto;
+  align-items: center; gap: 20px 40px; padding-bottom: 104px;
+}
+
+.hero--album .hero__release { display: block; grid-area: release; color: #fff; width: min(29.5vw, 660px); padding-top: 4vh; }
+.hero__kicker {
   display: inline-flex; align-items: center; gap: 12px;
-  padding: 9px 16px 9px 10px; border-radius: 100px; margin-bottom: 18px;
-  color: #fff; transition: transform .15s ease, background .2s ease;
+  font-size: 12.5px; font-weight: 600; letter-spacing: .32em; text-transform: uppercase;
+  color: #fff; animation: hero-rise .9s cubic-bezier(.2, .7, .2, 1) .5s both;
 }
-.hero__album:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .28); color: #fff; }
-.hero__album-badge {
-  width: 30px; height: 30px; border-radius: 50%; flex: none;
-  display: grid; place-items: center; color: #fff; background: var(--grad);
+.hero__live {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--gold);
+  animation: hero-live 2.4s ease-out infinite;
 }
-.hero__album-txt { display: flex; flex-direction: column; line-height: 1.25; font-size: 12px; }
-.hero__album-txt strong {
-  font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--peach);
+@keyframes hero-live {
+  0% { box-shadow: 0 0 0 0 rgba(246, 184, 84, .65); }
+  70% { box-shadow: 0 0 0 10px rgba(246, 184, 84, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(246, 184, 84, 0); }
 }
+/* the lettering writes itself on, left to right */
+.hero__album-title { margin: 18px 0 20px -2%; width: 102%; }
+.hero__album-title img {
+  width: 100%; height: auto; display: block;
+  filter: drop-shadow(0 6px 26px rgba(6, 10, 24, .55));
+  animation: hero-write 1.5s cubic-bezier(.3, .6, .2, 1) .7s both;
+}
+@keyframes hero-write { from { clip-path: inset(-10% 100% -10% 0); opacity: .4; } to { clip-path: inset(-10% -4% -10% 0); opacity: 1; } }
+@keyframes hero-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.hero__album-meta {
+  font-size: clamp(15.5px, 1.15vw, 19px); font-weight: 500; color: rgba(255, 255, 255, .9);
+  text-shadow: 0 1px 18px rgba(6, 10, 24, .6);
+  animation: hero-rise .9s cubic-bezier(.2, .7, .2, 1) 1.5s both;
+}
+.hero__album-actions {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 26px;
+  animation: hero-rise .9s cubic-bezier(.2, .7, .2, 1) 1.7s both;
+}
+.btn--gold { background: var(--gold); color: #1a1408; box-shadow: 0 14px 34px -12px rgba(246, 184, 84, .7); }
+.btn--gold:hover { transform: translateY(-2px); color: #1a1408; background: #ffc869; }
+
+/* the standing identity drops to a quiet line along the bottom */
+.hero--album .hero__title {
+  grid-area: title; max-width: none;
+  font-size: 12.5px; font-weight: 600; letter-spacing: .32em; text-transform: uppercase; line-height: 1.4;
+  color: rgba(255, 255, 255, .8); text-shadow: 0 1px 14px rgba(6, 10, 24, .6);
+}
+.hero--album .hero__aside { grid-area: aside; max-width: none; padding-bottom: 0; justify-self: end; }
+.hero--album .hero__tag { display: none; }
+.hero--album .hero__scroll { display: none; }
+
+/* narrower laptops: push the picture right so the title has room */
+@media (min-width: 961px) and (max-width: 1239px) {
+  .hero--album .hero__scene img { width: 128%; bottom: -3%; }
+  .hero--album .hero__release { width: min(33vw, 400px); }
+}
+/* very wide, shallow screens: drop the picture so their heads clear the nav */
+@media (min-aspect-ratio: 23/10) {
+  .hero--album .hero__scene img { bottom: -18%; }
+}
+
+.hero__tag { display: none; }
+.hero--album .hero__title, .hero--album .hero__aside { padding-top: 22px; position: relative; }
+.hero--album .hero__content::after {
+  content: ""; grid-row: 2; grid-column: 1 / -1; align-self: start;
+  height: 1px; background: rgba(255, 255, 255, .2);
+}
+.hero--album .hero__scroll { display: none; }
+
 .hero__tag {
   font-size: 16.5px; font-weight: 500; color: #fff; margin-bottom: 18px;
   text-shadow: 0 1px 16px rgba(23, 18, 26, .3);
@@ -459,6 +544,30 @@ img { max-width: 100%; height: auto; }
   .hero__tag { font-size: 14.5px; margin-bottom: 14px; }
   .store-chip { height: 40px; padding: 0 15px; font-size: 12.5px; border-radius: 11px; }
   .hero__scroll { display: none; }
+  /* album promo hero on phones: title in the sky, the three of them in the
+     middle, buttons on the wet sand */
+  .hero--album { height: 100svh; min-height: 700px; max-height: 960px; }
+  .hero--album .wrap { padding: 0 20px; }
+  .hero--album .hero__scene img {
+    left: 50%; bottom: auto; top: -30%; height: 120%; width: auto; min-width: 100%; aspect-ratio: 1; object-fit: cover;
+    margin-left: 0; translate: -49% 0; transform-origin: 50% 60%;
+  }
+  .hero--album .hero__wash {
+    background: linear-gradient(180deg, rgba(8, 14, 32, .55), rgba(8, 14, 32, .1) 30%, transparent 62%, rgba(6, 9, 18, .9) 86%, var(--night) 92%);
+  }
+  .hero--album .hero__bottom { top: 68px; }
+  .hero--album .hero__content {
+    grid-template-columns: 1fr; grid-template-areas: "release" "title"; grid-template-rows: 1fr auto;
+    align-items: stretch; gap: 14px; padding-bottom: 92px;
+  }
+  .hero--album .hero__release { width: 100%; padding-top: 18px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .hero--album .hero__aside { display: none; }
+  .hero__kicker { font-size: 11px; letter-spacing: .28em; }
+  .hero__album-title { margin: 12px 0 10px; width: min(100%, 430px); }
+  .hero__album-meta { font-size: 14.5px; }
+  .hero__album-actions { margin-top: auto; width: 100%; justify-content: center; }
+  .hero__album-actions .btn { flex: 1 1 0; padding: 0 12px; white-space: nowrap; max-width: 220px; }
+  .hero--album .hero__title { text-align: center; font-size: 10.5px; }
 
   .pillnav { bottom: 20px; padding: 5px; gap: 2px; }
   .pillnav__home { width: 40px; height: 40px; }
@@ -523,6 +632,8 @@ img { max-width: 100%; height: auto; }
 
   .connect__card { padding: 48px 26px; border-radius: 28px; }
   .connect__form { flex-direction: column; }
+  /* stacked: stop the field collapsing to a sliver, and 16px so iPhones don't zoom in */
+  .connect__form input { flex: none; width: 100%; height: 54px; font-size: 16px; }
   .connect__form .btn { width: 100%; }
   .social-chip { height: 36px; padding: 0 14px; font-size: 12px; }
 
