@@ -116,7 +116,7 @@ for (const a of fresh) {
   if (!already) {
     const row = `<div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="${attr(cover)}" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="${attr(cover)}" alt="${attr(`${full.name} cover art`)}">
                 <div>
                   <div class="track__title">${esc(full.name)}</div>
                   <div class="track__sub">${sub}</div>

@@ -786,3 +786,20 @@ img { max-width: 100%; height: auto; }
   /* disc rests in its peeking position rather than sliding/spinning */
   .albumft__disc { transform: translate(-50%, -50%) translateX(34%) rotate(0deg); }
 }
+
+/* visually hidden, still read by screen readers and crawlers */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* About A.R.T — Q&A */
+.about { padding: 80px 0 20px; }
+.faq { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.faq__item { padding: 30px 32px; }
+.faq__item h3 { font-size: 22px; letter-spacing: -.02em; line-height: 1.15; margin-bottom: 12px; }
+.faq__item p { font-size: 15px; color: var(--ink2); }
+@media (max-width: 760px) {
+  .faq { grid-template-columns: 1fr; }
+  .faq__item { padding: 24px; }
+}

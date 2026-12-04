@@ -9,6 +9,10 @@
 // index.html between markers, so the content is in the raw HTML. js/content.js
 // still runs as a fallback when the static content is absent.
 //
+// It also writes the MusicEvent JSON-LD (upcoming events only) into the <head>
+// between <!-- AUTO:EVENTS-SCHEMA --> markers, from the same data, so the
+// structured data never goes stale when a show passes or a new one is added.
+//
 // Run: node scripts/bake-content.mjs   (also runs in .github/workflows/bake-content.yml)
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -48,6 +52,76 @@ function orderEvents(list) {
   const past = list.filter(isPast).sort((a, b) => (endDate(b) < endDate(a) ? -1 : endDate(b) > endDate(a) ? 1 : 0));
   return up.concat(past);
 }
+
+// ---- MusicEvent JSON-LD (upcoming events only) ----
+const SITE = "https://artmusic.co.nz";
+const absUrl = (s) => {
+  s = String(s == null ? "" : s).trim();
+  if (!s) return "";
+  return /^https?:/i.test(s) ? s : SITE + "/" + s.replace(/^\.?\/+/, "");
+};
+const MONTH_RE = MONTHS.map((m) => m[0].toUpperCase() + m.slice(1)).join("|");
+const iso = (d, m, y) => `${y}-${String(MONTHS.indexOf(String(m).toLowerCase()) + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+// First day of the show: optional "start_date" (YYYY-MM-DD), else "19–20 February 2027" -> 2027-02-19,
+// else the first "21 November 2026"-style date in date_display.
+function startDate(ev) {
+  if (ev.start_date && /^\d{4}-\d{2}-\d{2}$/.test(String(ev.start_date).trim())) return String(ev.start_date).trim();
+  const text = String(ev.date_display || "");
+  let m = new RegExp(`(\\d{1,2})\\s*[–—-]\\s*\\d{1,2}\\s+(${MONTH_RE})\\s+(\\d{4})`, "i").exec(text);
+  if (m) return iso(m[1], m[2], m[3]);
+  m = new RegExp(`(\\d{1,2})\\s+(${MONTH_RE})\\s+(\\d{4})`, "i").exec(text);
+  return m ? iso(m[1], m[2], m[3]) : null;
+}
+// The data has a free-text venue ("Bay Oval, Mount Maunganui"). Optional fields venue_name, locality,
+// region and country override the guess; region/country otherwise come from this small lookup.
+const PLACES = {
+  wellington: { region: "Wellington", country: "NZ" },
+  "mount maunganui": { region: "Bay of Plenty", country: "NZ" },
+  "gold coast": { region: "Queensland", country: "AU" },
+};
+function eventLocation(ev) {
+  const parts = String(ev.venue || "").split(",").map((p) => p.trim()).filter(Boolean);
+  const name = ev.venue_name || parts[0];
+  if (!name) return null;
+  const locality = ev.locality || (parts.length > 1 ? parts[parts.length - 1] : "");
+  const known = PLACES[locality.toLowerCase()] || {};
+  const address = { "@type": "PostalAddress" };
+  if (locality) address.addressLocality = locality;
+  if (ev.region || known.region) address.addressRegion = ev.region || known.region;
+  if (ev.country || known.country) address.addressCountry = ev.country || known.country;
+  const place = { "@type": "Place", name };
+  if (Object.keys(address).length > 1) place.address = address;
+  return place;
+}
+const STATUS = { cancelled: "EventCancelled", canceled: "EventCancelled", postponed: "EventPostponed", rescheduled: "EventRescheduled" };
+function eventLd(ev) {
+  const start = startDate(ev);
+  if (!start || !ev.name) return null;
+  const end = endDate(ev);
+  const ld = { "@context": "https://schema.org", "@type": "MusicEvent", name: ev.name, startDate: start };
+  if (end && end > start) ld.endDate = end;
+  ld.eventStatus = "https://schema.org/" + (STATUS[String(ev.status || "").toLowerCase()] || "EventScheduled");
+  ld.eventAttendanceMode = "https://schema.org/OfflineEventAttendanceMode";
+  const loc = eventLocation(ev);
+  if (loc) ld.location = loc;
+  if (ev.poster) ld.image = absUrl(ev.poster);
+  ld.url = SITE + "/#live";
+  ld.performer = { "@id": SITE + "/#art" };
+  const desc = ev.description || ev.lineup;
+  if (desc) ld.description = String(desc).trim();
+  if (ev.tickets_url && String(ev.tickets_url).trim()) {
+    const offer = { "@type": "Offer", url: url(ev.tickets_url), availability: "https://schema.org/InStock" };
+    if (ev.price != null && ev.price !== "") {
+      offer.price = String(ev.price);
+      offer.priceCurrency = ev.currency || ev.price_currency || "NZD";
+    }
+    ld.offers = offer;
+  }
+  return ld;
+}
+const eventsSchema = (list) => list.filter((ev) => !isPast(ev)).map(eventLd).filter(Boolean).map((ld) =>
+  `<script type="application/ld+json">\n  ${JSON.stringify(ld, null, 2).replace(/</g, "\\u003c").split("\n").join("\n  ")}\n  </script>`
+).join("\n  ");
 
 function eventCard(ev) {
   const past = isPast(ev);
@@ -102,15 +176,30 @@ function bake(html, containerId, name, cardsHtml) {
     html = html.replace(emptyDiv, `$1${open}${close}$2`);
   }
   const between = new RegExp(`${open}[\\s\\S]*?${close.replace("/", "\\/")}`);
-  return html.replace(between, `${open}\n          ${cardsHtml}\n          ${close}`);
+  return html.replace(between, () => `${open}\n          ${cardsHtml}\n          ${close}`);
 }
 
-let html = readFileSync(INDEX, "utf8");
-const events = orderEvents(readItems("art-events.json", "events"));
+// Same idea for the <head>: on first run the marker pair is added just before </head>.
+function bakeHead(html, name, content) {
+  const open = `<!-- AUTO:${name} -->`;
+  const close = `<!-- /AUTO:${name} -->`;
+  if (!html.includes(open)) html = html.replace("</head>", () => `  ${open}${close}\n</head>`);
+  const between = new RegExp(`${open}[\\s\\S]*?${close.replace("/", "\\/")}`);
+  return html.replace(between, () => `${open}\n  ${content ? content + "\n  " : ""}${close}`);
+}
+
+// Work in LF internally; write back with the file's own line endings (CRLF on Windows checkouts).
+const raw = readFileSync(INDEX, "utf8");
+const crlf = raw.includes("\r\n");
+let html = raw.replace(/\r\n/g, "\n");
+const allEvents = readItems("art-events.json", "events");
+const events = orderEvents(allEvents);
 const news = readItems("art-news.json", "news");
 
 html = bake(html, "events-list", "EVENTS", events.map(eventCard).join("\n          "));
 html = bake(html, "news-grid", "NEWS", news.map(newsCard).join("\n          "));
+html = bakeHead(html, "EVENTS-SCHEMA", eventsSchema(allEvents));
 
-writeFileSync(INDEX, html);
-console.log(`Baked ${news.length} news item(s) and ${events.length} event(s) (${events.filter(isPast).length} past) into index.html.`);
+writeFileSync(INDEX, crlf ? html.replace(/\n/g, "\r\n") : html);
+const upcoming = events.filter((ev) => !isPast(ev)).length;
+console.log(`Baked ${news.length} news item(s) and ${events.length} event(s) (${events.length - upcoming} past) into index.html; ${upcoming} upcoming event(s) in JSON-LD.`);

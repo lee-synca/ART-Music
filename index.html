@@ -38,6 +38,8 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
   <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="assets/img/hero-album-mobile.jpg" media="(max-width: 960px)" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/img/hero-album.jpg" media="(min-width: 961px)" fetchpriority="high">
   <style>
     /* Self-hosted Instrument Sans (variable) — removes the render-blocking Google Fonts request that was the main mobile-LCP bottleneck */
     @font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('assets/fonts/instrument-sans-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -58,7 +60,19 @@
     "logo": "https://artmusic.co.nz/assets/img/logo-dark.png",
     "image": "https://artmusic.co.nz/assets/img/hero-desktop.jpg",
     "genre": ["R&B", "Island Soul", "Poly Reggae"],
-    "foundingLocation": { "@type": "Place", "name": "Wellington, New Zealand" },
+    "alternateName": ["Le Art", "A.R.T NZ"],
+    "foundingDate": "2013",
+    "foundingLocation": {
+      "@type": "Place",
+      "name": "Porirua, Wellington, New Zealand",
+      "address": { "@type": "PostalAddress", "addressLocality": "Porirua", "addressRegion": "Wellington", "addressCountry": "NZ" }
+    },
+    "album": {
+      "@type": "MusicAlbum",
+      "@id": "https://artmusic.co.nz/music/its-complicated/#album",
+      "name": "It's Complicated",
+      "url": "https://artmusic.co.nz/music/its-complicated/"
+    },
     "member": [
       { "@type": "Person", "name": "Anastasia" },
       { "@type": "Person", "name": "Rosetta" },
@@ -86,28 +100,61 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "MusicEvent",
-    "name": "A Night With A.R.T",
-    "startDate": "2026-11-21T21:00+13:00",
-    "eventStatus": "https://schema.org/EventScheduled",
-    "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-    "location": {
-      "@type": "Place",
-      "name": "The Rogue & Vagabond",
-      "address": {
-        "@type": "PostalAddress",
-        "addressLocality": "Wellington",
-        "addressRegion": "Wellington",
-        "addressCountry": "NZ"
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What does A.R.T stand for?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A.R.T takes its name from the first letters of its three members’ names: Anastasia, Rosetta and T-R3X. The Wellington vocal trio formed in 2013 as schoolmates in Porirua, when they were known as Le Art, and now make R&B, island soul and Poly reggae with IKON Music."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Who are the members of A.R.T?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A.R.T are a three-piece vocal harmony group made up of Anastasia, Rosetta and T-R3X. They met as schoolmates in Porirua, near Wellington, and formed the group in 2013. Together they have won Best Pacific Group at the Pacific Music Awards two years running, in 2025 and 2026."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Where are A.R.T from?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A.R.T are from Wellington, Aotearoa New Zealand. The trio formed in 2013 as schoolmates in Porirua, in the greater Wellington region, and still call it home. Their sound blends R&B, island soul and Poly reggae, and in 2026 they represented Aotearoa on official Prime Ministerial delegations to Samoa and Tonga."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What awards have A.R.T won?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A.R.T won Best Pacific Group at the Pacific Music Awards in both 2025 and 2026, plus the Radio Airplay Award in 2025 and Best Pacific Music Video in 2026 for “Over Now”. They have also been nominated at the Aotearoa Music Awards, including Best Soul/R&B in 2026 and Breakthrough Artist in 2025."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is A.R.T’s new album?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A.R.T’s debut album, It’s Complicated, was released on 4 December 2026. The ten-track record features guests including Keniye, Tomorrow People, Sammy Johnson and MITI, and includes Look At Me and Die From A Broken Heart. It is streaming now on Spotify, Apple Music and YouTube Music."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I book A.R.T?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "For booking and management enquiries, email ikonmusicnz@gmail.com, the contact listed on this website. A.R.T have performed for the Duke and Duchess of Sussex and play live shows in New Zealand and Australia. Upcoming dates are listed in the On stage section of this page."
+        }
       }
-    },
-    "image": "https://artmusic.co.nz/assets/img/event-night-with-art.jpg",
-    "url": "https://artmusic.co.nz/#live",
-    "performer": { "@id": "https://artmusic.co.nz/#art" },
-    "description": "A.R.T celebrate their album release live at The Rogue & Vagabond, Wellington, with support from OCE. 9PM, Saturday 21 November 2026."
+    ]
   }
   </script>
 
+  <!-- AUTO:EVENTS-SCHEMA -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -129,11 +176,17 @@
     },
     "image": "https://artmusic.co.nz/assets/img/event-kingston-calling.jpg",
     "url": "https://artmusic.co.nz/#live",
-    "performer": { "@id": "https://artmusic.co.nz/#art" },
-    "description": "A.R.T join the Friday lineup at Kingston Calling 2027 at Bay Oval, Mount Maunganui, alongside Maoli, Stan Walker, SOJA, Arrested Development, Katchafire and Hori Shaw, with SIX60 and Fat Freddy's Drop closing out Saturday."
+    "performer": {
+      "@id": "https://artmusic.co.nz/#art"
+    },
+    "description": "A.R.T join the Friday lineup alongside Maoli, Stan Walker, SOJA, Arrested Development, Katchafire & Hori Shaw — with SIX60 and Fat Freddy’s Drop closing out Saturday.",
+    "offers": {
+      "@type": "Offer",
+      "url": "https://fabrik.flicket.co.nz/events/ad231c1e-5c68-45c3-bbfb-4272d80f0bab",
+      "availability": "https://schema.org/InStock"
+    }
   }
   </script>
-
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -154,18 +207,26 @@
     },
     "image": "https://artmusic.co.nz/assets/img/event-sound-collective.jpg",
     "url": "https://artmusic.co.nz/#live",
-    "performer": { "@id": "https://artmusic.co.nz/#art" },
-    "description": "A.R.T join Maoli, Stan Walker, Katchafire, Arrested Development, SOJA, Bradamon Band, RIAH and more at the first Sound Collective, Broadwater Parklands, Gold Coast, on Saturday 20 February 2027."
+    "performer": {
+      "@id": "https://artmusic.co.nz/#art"
+    },
+    "description": "A.R.T join Maoli, Stan Walker, Katchafire, Arrested Development, SOJA, Bradamon Band, RIAH & more at the first Sound Collective, Broadwater Parklands, Gold Coast.",
+    "offers": {
+      "@type": "Offer",
+      "url": "https://megatix.com.au/events/sound-collective",
+      "availability": "https://schema.org/InStock"
+    }
   }
   </script>
+  <!-- /AUTO:EVENTS-SCHEMA -->
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
   <!-- ================= HERO ================= -->
-  <!-- ALBUM PROMO HERO (temporary, "It's Complicated" — out now).
+  <!-- ALBUM PROMO HERO (temporary, "It's Complicated", out now).
        To go back to the standard pink hero:
-         1. change class="hero hero--album" to class="hero" on the header below
+         1. on the header below, change the class from "hero" plus the album modifier to just "hero"
          2. un-comment the STANDARD HERO PHOTO block
          3. delete the two ALBUM-PROMO blocks (backdrop + release)
        4. change the headline back to: Pacific Vocal&nbsp;Harmonies.
@@ -219,7 +280,7 @@
           </div>
         </div>
         <!-- /ALBUM-PROMO: release -->
-        <h1 class="hero__title">The new album from A.R.T</h1>
+        <h1 class="hero__title">The new album from A.R.T<span class="sr-only">: It’s Complicated</span></h1>
         <div class="hero__aside">
           <p class="hero__tag">3&#8209;piece harmony · R&amp;B · Poly reggae. From Wellington, Aotearoa.</p>
           <div class="hero__socials">
@@ -300,6 +361,7 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play on Spotify
               </a><!-- /AUTO:LATEST-LINK -->
               <a class="btn btn--glassline" href="#watch">Watch the videos</a>
+              <a class="btn btn--glassline" href="/music/its-complicated/">About the album</a>
             </div>
 
             <p class="albumft__also">Also on <a href="https://music.apple.com/nz/artist/a-r-t/1566815969" target="_blank" rel="noopener">Apple Music</a> · <a href="https://music.youtube.com/channel/UCDyeo3YJV4FashJvxd60JGQ" target="_blank" rel="noopener">YouTube Music</a></p>
@@ -334,7 +396,7 @@
             <!-- AUTO:NEW-RELEASES -->
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e026f423063753443b4ce78b13a" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e026f423063753443b4ce78b13a" alt="It&rsquo;s Complicated cover art">
                 <div>
                   <div class="track__title">It&rsquo;s Complicated</div>
                   <div class="track__sub">Album · 2026</div>
@@ -344,7 +406,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0294046c559085232f53707817" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0294046c559085232f53707817" alt="Why Don&rsquo;t We cover art">
                 <div>
                   <div class="track__title">Why Don&rsquo;t We</div>
                   <div class="track__sub">EP · 2025</div>
@@ -354,7 +416,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0252b7530b80d1a84274a6c23c" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0252b7530b80d1a84274a6c23c" alt="Blank Canvas cover art">
                 <div>
                   <div class="track__title">Blank Canvas</div>
                   <div class="track__sub">EP · 2026</div>
@@ -364,7 +426,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0254cdc71ff2551318545da0cc" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0254cdc71ff2551318545da0cc" alt="Make Me Believe cover art">
                 <div>
                   <div class="track__title">Make Me Believe</div>
                   <div class="track__sub">Single · 2026 · First Thursdays</div>
@@ -374,7 +436,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02449bd792a9fab40986aa3ca9" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02449bd792a9fab40986aa3ca9" alt="Slow Down cover art">
                 <div>
                   <div class="track__title">Slow Down</div>
                   <div class="track__sub">Single · 2026 · First Thursdays</div>
@@ -384,7 +446,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0218c322acb3b7e68a02684825" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0218c322acb3b7e68a02684825" alt="Over Now cover art">
                 <div>
                   <div class="track__title">Over Now</div>
                   <div class="track__sub">Single · 2026 · First Thursdays</div>
@@ -394,7 +456,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e022d5b700de19414aa69951201" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e022d5b700de19414aa69951201" alt="Rain cover art">
                 <div>
                   <div class="track__title">Rain</div>
                   <div class="track__sub">Single · 2026 · First Thursdays</div>
@@ -404,7 +466,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02d4224d23a232d9defcda9a3b" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02d4224d23a232d9defcda9a3b" alt="It&rsquo;s On You cover art">
                 <div>
                   <div class="track__title">It&rsquo;s On You</div>
                   <div class="track__sub">Single · 2025 · First Thursdays</div>
@@ -414,7 +476,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02beae49b143bc50ccc603dd3d" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02beae49b143bc50ccc603dd3d" alt="Nana&rsquo;s Garage cover art">
                 <div>
                   <div class="track__title">Nana&rsquo;s Garage</div>
                   <div class="track__sub">EP · 2025</div>
@@ -424,7 +486,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0215819ee0655ddcc13f9abc3b" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0215819ee0655ddcc13f9abc3b" alt="Nothing To Say (Just Do It) cover art">
                 <div>
                   <div class="track__title">Nothing To Say (Just Do It)</div>
                   <div class="track__sub">Single · 2024 · First Thursdays</div>
@@ -434,7 +496,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02592d0994c74ecc83e48bd7d7" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02592d0994c74ecc83e48bd7d7" alt="La Vie Dansante cover art">
                 <div>
                   <div class="track__title">La Vie Dansante</div>
                   <div class="track__sub">Single · 2024 · First Thursdays</div>
@@ -444,7 +506,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02cdef8bb8452005deb60fafe5" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02cdef8bb8452005deb60fafe5" alt="Fia Vaai cover art">
                 <div>
                   <div class="track__title">Fia Vaai</div>
                   <div class="track__sub">Single · 2024 · First Thursdays</div>
@@ -454,7 +516,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e021c83d587993487d8be31262d" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e021c83d587993487d8be31262d" alt="We Will cover art">
                 <div>
                   <div class="track__title">We Will</div>
                   <div class="track__sub">Single · 2024 · with Signature Choir</div>
@@ -464,7 +526,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e021ca1925b130b8e8cf6ce1ada" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e021ca1925b130b8e8cf6ce1ada" alt="When He Was Mine (Pele Fo&rsquo;i Mai) cover art">
                 <div>
                   <div class="track__title">When He Was Mine (Pele Fo&rsquo;i Mai)</div>
                   <div class="track__sub">Single · 2024 · First Thursdays</div>
@@ -474,7 +536,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02027b2e4687b14fb206d3f5a3" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02027b2e4687b14fb206d3f5a3" alt="Baby Nofo Mai (Tongan Version) cover art">
                 <div>
                   <div class="track__title">Baby Nofo Mai (Tongan Version)</div>
                   <div class="track__sub">Single · 2023 · First Thursdays</div>
@@ -484,7 +546,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02050441a13598e6cb67069f18" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02050441a13598e6cb67069f18" alt="WTF Man cover art">
                 <div>
                   <div class="track__title">WTF Man</div>
                   <div class="track__sub">EP · 2023</div>
@@ -494,7 +556,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e028b9d04af58fd5a391e631b00" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e028b9d04af58fd5a391e631b00" alt="A Wedding Song cover art">
                 <div>
                   <div class="track__title">A Wedding Song</div>
                   <div class="track__sub">Single · 2026 · First Thursdays</div>
@@ -504,7 +566,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02beb8890ec10882c692a01929" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02beb8890ec10882c692a01929" alt="Die From A Broken Heart cover art">
                 <div>
                   <div class="track__title">Die From A Broken Heart</div>
                   <div class="track__sub">Single · 2026 · with MITI</div>
@@ -514,7 +576,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-lookatme.jpg" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-lookatme.jpg" alt="Look At Me cover art">
                 <div>
                   <div class="track__title">Look At Me</div>
                   <div class="track__sub">Single · 2026 · First Thursdays</div>
@@ -524,7 +586,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-heaven.jpg" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-heaven.jpg" alt="Heaven cover art">
                 <div>
                   <div class="track__title">Heaven</div>
                   <div class="track__sub">Single · 2026 · with Mesha Fretton</div>
@@ -534,7 +596,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-ohsogood.jpg" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-ohsogood.jpg" alt="Oh So Good cover art">
                 <div>
                   <div class="track__title">Oh So Good</div>
                   <div class="track__sub">Single · 2026 · First Thursdays</div>
@@ -544,7 +606,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-givinitup.jpg" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-givinitup.jpg" alt="Givin&rsquo; It Up cover art">
                 <div>
                   <div class="track__title">Givin&rsquo; It Up</div>
                   <div class="track__sub">Single · 2026 · with Keniye</div>
@@ -554,7 +616,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-pelemoana.jpg" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-pelemoana.jpg" alt="Pele Moana cover art">
                 <div>
                   <div class="track__title">Pele Moana</div>
                   <div class="track__sub">Single · 2026</div>
@@ -564,7 +626,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-iwishitwould.jpg" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-iwishitwould.jpg" alt="I Wish It Would cover art">
                 <div>
                   <div class="track__title">I Wish It Would</div>
                   <div class="track__sub">Single · 2026</div>
@@ -574,7 +636,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-fullattention.jpg" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/cover-fullattention.jpg" alt="Blank Canvas EP cover art">
                 <div>
                   <div class="track__title">Over Now · Rain · Full Attention + more</div>
                   <div class="track__sub">From the EP &lsquo;Blank Canvas&rsquo; · 2026</div>
@@ -584,7 +646,7 @@
             </div>
             <div class="track">
               <div class="track__meta">
-                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/ep-nanasgarage.jpg" alt="">
+                <img class="track__art" loading="lazy" width="56" height="56" src="assets/img/ep-nanasgarage.jpg" alt="Nana&rsquo;s Garage EP cover art">
                 <div>
                   <div class="track__title">La Vie Dansante · Fia Vaai · Summertime + more</div>
                   <div class="track__sub">From the EP &lsquo;Nana&rsquo;s Garage&rsquo; · 2025</div>
@@ -732,6 +794,42 @@
         <div class="story__photo">
           <img src="assets/img/coast.jpg" alt="Anastasia, Rosetta and T-R3X on the Wellington coast" loading="lazy" width="1400" height="935">
           <div class="glass story__names">Anastasia · Rosetta · T&#8209;R3X</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ABOUT A.R.T (Q&A) ================= -->
+    <section class="about" id="about" aria-labelledby="about-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="about-title">About A.R.T</h2>
+          <p>The short answers, in one place.</p>
+        </div>
+        <div class="faq">
+          <div class="card faq__item">
+            <h3>What does A.R.T stand for?</h3>
+            <p>A.R.T takes its name from the first letters of its three members’ names: Anastasia, Rosetta and T-R3X. The Wellington vocal trio formed in 2013 as schoolmates in Porirua, when they were known as Le Art, and now make R&amp;B, island soul and Poly reggae with IKON Music.</p>
+          </div>
+          <div class="card faq__item">
+            <h3>Who are the members of A.R.T?</h3>
+            <p>A.R.T are a three-piece vocal harmony group made up of Anastasia, Rosetta and T-R3X. They met as schoolmates in Porirua, near Wellington, and formed the group in 2013. Together they have won Best Pacific Group at the Pacific Music Awards two years running, in 2025 and 2026.</p>
+          </div>
+          <div class="card faq__item">
+            <h3>Where are A.R.T from?</h3>
+            <p>A.R.T are from Wellington, Aotearoa New Zealand. The trio formed in 2013 as schoolmates in Porirua, in the greater Wellington region, and still call it home. Their sound blends R&amp;B, island soul and Poly reggae, and in 2026 they represented Aotearoa on official Prime Ministerial delegations to Samoa and Tonga.</p>
+          </div>
+          <div class="card faq__item">
+            <h3>What awards have A.R.T won?</h3>
+            <p>A.R.T won Best Pacific Group at the Pacific Music Awards in both 2025 and 2026, plus the Radio Airplay Award in 2025 and Best Pacific Music Video in 2026 for “Over Now”. They have also been nominated at the Aotearoa Music Awards, including Best Soul/R&amp;B in 2026 and Breakthrough Artist in 2025.</p>
+          </div>
+          <div class="card faq__item">
+            <h3>What is A.R.T’s new album?</h3>
+            <p>A.R.T’s debut album, It’s Complicated, was released on 4 December 2026. The ten-track record features guests including Keniye, Tomorrow People, Sammy Johnson and MITI, and includes Look At Me and Die From A Broken Heart. It is streaming now on Spotify, Apple Music and YouTube Music.</p>
+          </div>
+          <div class="card faq__item">
+            <h3>How do I book A.R.T?</h3>
+            <p>For booking and management enquiries, email ikonmusicnz@gmail.com, the contact listed on this website. A.R.T have performed for the Duke and Duchess of Sussex and play live shows in New Zealand and Australia. Upcoming dates are listed in the On stage section of this page.</p>
+          </div>
         </div>
       </div>
     </section>
