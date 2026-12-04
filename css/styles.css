@@ -90,7 +90,7 @@ img { max-width: 100%; height: auto; }
 
 .hero__top { position: absolute; top: 0; left: 0; right: 0; z-index: 5; }
 .hero__topbar { display: flex; align-items: center; justify-content: space-between; height: 96px; }
-.hero__logo { height: 30px; display: block; }
+.hero__logo { height: 30px; width: auto; display: block; }
 .hero__nav { display: flex; align-items: center; gap: 30px; }
 .hero__nav nav { display: flex; gap: 28px; font-size: 14.5px; font-weight: 600; }
 .hero__nav nav a { color: #fff; }
@@ -522,7 +522,7 @@ img { max-width: 100%; height: auto; }
 }
 .footer__row > :first-child { justify-self: start; }
 .footer__row > :last-child { justify-self: end; text-align: right; }
-.footer__logo { height: 24px; display: block; }
+.footer__logo { height: 24px; width: auto; display: block; }
 .footer__row div { font-size: 13.5px; color: var(--ink2); }
 /* who built the site, a quiet line under the footer */
 .footer__credit { margin-top: 18px; font-size: 12.5px; color: var(--ink2); text-align: center; }

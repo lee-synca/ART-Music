@@ -12,7 +12,8 @@
 - Stream it: [Spotify](https://open.spotify.com/album/1pIVnmD5WGZ0MeyUkkM1GY)
 
 ## Site
-- [Home](https://artmusic.co.nz/): music, videos, story, news, upcoming shows and "About A.R.T" Q&A
+- [Home](https://artmusic.co.nz/): music, videos, story, news and upcoming shows
+- [About A.R.T](https://artmusic.co.nz/about/): quick answers on who A.R.T are, awards, the new album and booking
 - [Upcoming shows](https://artmusic.co.nz/#live)
 
 ## Official links
