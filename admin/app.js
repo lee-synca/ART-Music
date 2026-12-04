@@ -9,7 +9,7 @@ const IMGP = "../";            // image preview prefix (site imgs are at site ro
 const FIELDS = {
   events: [
     { k: "name", label: "Event name" },
-    { k: "eyebrow", label: "Tag above the name (e.g. Upcoming · Friday)" },
+    { k: "eyebrow", label: "Tag above the name (e.g. Festival · Friday 19 Feb)" },
     { k: "date_display", label: "Date, as shown (e.g. 19–20 February 2027)" },
     { k: "venue", label: "Venue & city" },
     { k: "lineup", label: "Lineup / description", type: "textarea" },
@@ -102,6 +102,10 @@ async function loadData() {
 // ---------- rendering ----------
 function render() {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("tab--on", t.dataset.tab === tab));
+  // "By email" has nothing to save or add by hand: changes there apply straight away.
+  const inbox = tab === "inbox";
+  $("#add").classList.toggle("hide", inbox); $("#save").classList.toggle("hide", inbox);
+  if (inbox) { $("#assist").innerHTML = ""; renderInbox(); return; }
   renderAssist();
   const list = $("#list"); list.innerHTML = "";
   const items = data[tab];
@@ -147,13 +151,63 @@ function renderAssist() {
       setStatus("Reading link…", "busy"); btn.disabled = true;
       try {
         const j = await api("/api/parse-url", { url: inp.value });
-        data.news.unshift({ label: j.label || "", headline: j.headline || "", summary: j.summary || "", source: j.source || "", link: j.link || "", image: j.image || "", image_alt: j.image_alt || "" });
+        data.news.unshift({ label: j.label || "", headline: j.headline || "", summary: j.summary || "", source: j.source || "", link: j.link || "", image: j.image || "", image_alt: j.image_alt || "", ...(j.date ? { date: j.date } : {}) });
         render(); window.scrollTo({ top: 0, behavior: "smooth" });
         setStatus("News added — check the details, then Save.", "ok");
       } catch (ex) { setStatus(ex.message, "err"); } finally { btn.disabled = false; }
     };
     btn.onclick = go;
     inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  }
+}
+
+// "By email": the address the team can email content to, and who it listens to.
+async function renderInbox() {
+  const list = $("#list");
+  list.innerHTML = `<p class="muted" style="text-align:center;padding:20px 0">Loading…</p>`;
+  let d;
+  try { d = await api("/api/inbox/senders", { action: "list" }); }
+  catch (ex) { if (tab === "inbox") list.innerHTML = `<p class="status status--err" style="text-align:center;padding:20px 0">${esc(ex.message)}</p>`; return; }
+  if (tab !== "inbox") return; // they moved to another tab while it loaded
+  setStatus("Changes here apply straight away.", "");
+  list.innerHTML = `
+    <div class="assist">
+      <div class="assist__t">✉️ Add to the website by email</div>
+      <p style="margin:0 0 10px;font-size:14.5px">Send to <a href="mailto:${esc(d.address)}" style="color:var(--magenta);font-weight:600">${esc(d.address)}</a> and it’s added for you.</p>
+      <div class="assist__hint" style="margin-top:0"><b>News:</b> send the article’s link. It goes on the site straight away.</div>
+      <div class="assist__hint"><b>A show:</b> attach the poster and type the name, date, venue and ticket link. You get a reply to check, and it goes on the site when you approve it.</div>
+    </div>
+    <div class="entry">
+      <div class="entry__head"><span class="entry__num">Who can email content in</span></div>
+      <p class="muted" style="margin:0 0 6px">Only these addresses are listened to. Mail from anyone else is turned away.</p>
+      <div class="senders"></div>
+      ${d.editable ? `<div class="assist__row" style="margin-top:14px">
+        <input type="email" placeholder="name@example.com" aria-label="Email address to allow" autocomplete="off">
+        <button class="btn btn--ink btn--sm" style="height:44px">Allow this address</button>
+      </div>` : `<p class="muted" style="margin:14px 0 0">This list can’t be changed from here yet.</p>`}
+    </div>`;
+  const rows = $(".senders", list);
+  if (!d.senders.length) rows.innerHTML = `<p class="muted" style="padding:14px 0">Nobody can email content in right now. Add an address below.</p>`;
+  const change = async (action, email) => {
+    setStatus(action === "add" ? "Adding…" : "Removing…", "busy");
+    try { await api("/api/inbox/senders", { action, email }); await renderInbox(); setStatus(action === "add" ? "Added ✓ — they can email content in now." : "Removed ✓", "ok"); }
+    catch (ex) { setStatus(ex.message, "err"); }
+  };
+  d.senders.forEach((addr) => {
+    const row = document.createElement("div");
+    row.className = "sender";
+    row.innerHTML = `<span>${esc(addr)}</span>${d.editable ? `<button class="iconbtn iconbtn--del" title="Remove" aria-label="Remove ${esc(addr)}">✕</button>` : ""}`;
+    const b = $("button", row);
+    if (b) b.onclick = () => { if (confirm(`Remove ${addr}?
+
+Emails from this address will be turned away. You can add it back any time.`)) change("remove", addr); };
+    rows.appendChild(row);
+  });
+  const inp = $('input[type=email]', list), btn = inp && inp.nextElementSibling;
+  if (inp) {
+    const add = () => { if (inp.value.trim()) change("add", inp.value.trim()); };
+    btn.onclick = add;
+    inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } };
   }
 }
 
