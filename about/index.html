@@ -42,13 +42,60 @@
   </style>
   <link rel="stylesheet" href="/css/styles.css">
   <style>
-    .ic-head { background: var(--ink); }
-    .ic-head .hero__topbar { height: 84px; }
-    .about-page { padding: 64px 0 8px; }
-    .about-page h1 { font-size: clamp(40px, 6vw, 80px); letter-spacing: -.03em; line-height: 1; }
-    .about-page .section-head p { max-width: 60ch; }
-    .about-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 36px; }
-    @media (max-width: 960px) { .ic-head .hero__topbar { height: 68px; } .about-page { padding-top: 40px; } }
+    /* ---- About page ---- */
+    .ab-head { position: absolute; inset: 0 0 auto; z-index: 3; background: transparent; }
+    .ab-head .hero__topbar { height: 96px; }
+    .ab-hero { position: relative; min-height: min(86vh, 820px); display: flex; align-items: flex-end; color: #fff; overflow: hidden; background: var(--ink); }
+    .ab-hero__img, .ab-hero__img img { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .ab-hero__img img { object-fit: cover; object-position: 50% 30%; }
+    .ab-hero__wash { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(23,18,26,.55) 0%, rgba(23,18,26,0) 28%, rgba(23,18,26,0) 45%, rgba(23,18,26,.82) 100%); }
+    .ab-hero__inner { position: relative; z-index: 2; width: 100%; padding-bottom: 72px; }
+    .ab-hero h1 { font-size: clamp(56px, 9vw, 132px); letter-spacing: -.045em; line-height: .92; margin: 18px 0 22px; }
+    .ab-hero__lede { font-size: clamp(17px, 1.6vw, 20px); max-width: 46ch; color: rgba(255,255,255,.9); }
+    .ab-hero__chip { display: inline-flex; margin-top: 28px; border-radius: 100px; padding: 10px 20px; font-size: 13.5px; font-weight: 600; background: rgba(23,18,26,.35); border-color: rgba(255,255,255,.25); }
+
+    .ab-name { padding: 96px 0 24px; }
+    .ab-name__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+    .ab-letter { padding: 34px 34px 30px; position: relative; overflow: hidden; }
+    .ab-letter__big { font-size: clamp(110px, 12vw, 170px); font-weight: 700; letter-spacing: -.06em; line-height: .8; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; display: block; }
+    .ab-letter__name { font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin-top: 22px; }
+    .ab-letter__cap { font-size: 14px; color: var(--ink2); margin-top: 4px; }
+
+    .ab-qa { padding: 96px 0 40px; }
+    .ab-qa__grid { display: grid; grid-template-columns: 5fr 7fr; gap: 72px; align-items: start; }
+    .ab-qa__side { position: sticky; top: 32px; }
+    .ab-qa__side h2 { font-size: clamp(38px, 5vw, 64px); margin: 16px 0 18px; }
+    .ab-qa__side p { font-size: 15.5px; color: var(--ink2); max-width: 40ch; }
+    .ab-qa__photo { margin-top: 34px; border-radius: 28px; overflow: hidden; position: relative; }
+    .ab-qa__photo img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+    .ab-qa__photo .glass { position: absolute; left: 16px; bottom: 16px; border-radius: 100px; padding: 8px 16px; font-size: 12.5px; font-weight: 600; background: rgba(23,18,26,.4); border-color: rgba(255,255,255,.25); }
+    .ab-qa__list { border-top: 1px solid var(--line2); }
+    .ab-q { display: grid; grid-template-columns: 56px 1fr; gap: 8px 18px; padding: 32px 0; border-bottom: 1px solid var(--line); }
+    .ab-q__n { font-size: 13px; font-weight: 600; letter-spacing: .12em; color: var(--coral-text); padding-top: 6px; }
+    .ab-q h3 { font-size: clamp(22px, 2.2vw, 28px); letter-spacing: -.025em; line-height: 1.12; }
+    .ab-q p { grid-column: 2; font-size: 16px; color: var(--ink2); max-width: 60ch; }
+
+    .ab-book { padding: 60px 0 40px; }
+    .ab-book .connect__card { padding: 80px 60px; }
+    .ab-book__actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .ab-book .btn--white { height: 52px; padding: 0 28px; font-size: 15px; }
+
+    @media (max-width: 960px) {
+      .ab-head .hero__topbar { height: 68px; }
+      .ab-hero { min-height: 78vh; }
+      .ab-hero__inner { padding-bottom: 48px; }
+      .ab-name, .ab-qa { padding-top: 64px; }
+      .ab-name__grid { grid-template-columns: 1fr; gap: 14px; }
+      .ab-letter { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 22px; padding: 22px 24px; }
+      .ab-letter__big { font-size: 84px; grid-row: span 2; }
+      .ab-letter__name { margin-top: 0; align-self: end; }
+      .ab-letter__cap { align-self: start; }
+      .ab-qa__grid { grid-template-columns: 1fr; gap: 36px; }
+      .ab-qa__side { position: static; }
+      .ab-q { grid-template-columns: 1fr; padding: 26px 0; }
+      .ab-q p { grid-column: 1; }
+      .ab-book .connect__card { padding: 56px 24px; }
+    }
   </style>
   <script type="application/ld+json">
 {
@@ -134,7 +181,7 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="ic-head">
+  <header class="ic-head ab-head">
     <div class="wrap hero__topbar">
       <a href="/"><img class="hero__logo" src="/assets/img/logo-white.png" alt="A.R.T" width="640" height="233"></a>
       <div class="hero__nav">
@@ -155,49 +202,110 @@
 
   <main id="main">
 
-    <section class="about-page" aria-labelledby="about-title">
+    <section class="ab-hero" aria-labelledby="about-title">
+      <picture class="ab-hero__img">
+        <source media="(max-width: 760px)" srcset="/assets/img/hero-mobile.jpg" width="1080" height="1620">
+        <img src="/assets/img/hero-desktop.jpg" alt="Anastasia, Rosetta and T-R3X of A.R.T in a pink-lit studio portrait" width="1920" height="1200" fetchpriority="high">
+      </picture>
+      <div class="ab-hero__wash" aria-hidden="true"></div>
+      <div class="wrap ab-hero__inner">
+        <div class="label label--onpink">Wellington · Aotearoa · Since 2013</div>
+        <h1 id="about-title">About A.R.T</h1>
+        <p class="ab-hero__lede">Three voices who started out as schoolmates in Porirua, now back-to-back Pacific Music Award winners making R&amp;B, island soul and Poly reggae.</p>
+        <div class="glass ab-hero__chip">Anastasia · Rosetta · T&#8209;R3X</div>
+      </div>
+    </section>
+
+    <section class="ab-name" aria-label="The name">
       <div class="wrap">
         <div class="section-head">
-          <h1 id="about-title">About A.R.T</h1>
-          <p>The short answers about Wellington trio A.R.T: who they are, where they’re from, what they’ve won and how to book them.</p>
+          <h2>One letter each.</h2>
+          <p>A.R.T is spelled out by the three of them: Anastasia, Rosetta and T&#8209;R3X.</p>
         </div>
-        <div class="faq">
-          <div class="card faq__item">
-            <h3>What does A.R.T stand for?</h3>
-            <p>A.R.T takes its name from the first letters of its three members’ names: Anastasia, Rosetta and T-R3X. The Wellington vocal trio formed in 2013 as schoolmates in Porirua, when they were known as Le Art, and now make R&amp;B, island soul and Poly reggae with IKON Music.</p>
-          </div>
-          <div class="card faq__item">
-            <h3>Who are the members of A.R.T?</h3>
-            <p>A.R.T are a three-piece vocal harmony group made up of Anastasia, Rosetta and T-R3X. They met as schoolmates in Porirua, near Wellington, and formed the group in 2013. Together they have won Best Pacific Group at the Pacific Music Awards two years running, in 2025 and 2026.</p>
-          </div>
-          <div class="card faq__item">
-            <h3>Where are A.R.T from?</h3>
-            <p>A.R.T are from Wellington, Aotearoa New Zealand. The trio formed in 2013 as schoolmates in Porirua, in the greater Wellington region, and still call it home. Their sound blends R&amp;B, island soul and Poly reggae, and in 2026 they represented Aotearoa on official Prime Ministerial delegations to Samoa and Tonga.</p>
-          </div>
-          <div class="card faq__item">
-            <h3>What awards have A.R.T won?</h3>
-            <p>A.R.T won Best Pacific Group at the Pacific Music Awards in both 2025 and 2026, plus the Radio Airplay Award in 2025 and Best Pacific Music Video in 2026 for “Over Now”. They have also been nominated at the Aotearoa Music Awards, including Best Soul/R&amp;B in 2026 and Breakthrough Artist in 2025.</p>
-          </div>
-          <div class="card faq__item">
-            <h3>What is A.R.T’s new album?</h3>
-            <p>A.R.T’s debut album, It’s Complicated, was released on 4 December 2026. The ten-track record features guests including Keniye, Tomorrow People, Sammy Johnson and MITI, and includes Look At Me and Die From A Broken Heart. It is streaming now on Spotify, Apple Music and YouTube Music.</p>
-          </div>
-          <div class="card faq__item">
-            <h3>How do I book A.R.T?</h3>
-            <p>For booking and management enquiries, email ikonmusicnz@gmail.com, the contact listed on this website. A.R.T have performed for the Duke and Duchess of Sussex and play live shows in New Zealand and Australia. Upcoming dates are listed in the Live section of the homepage.</p>
+        <div class="ab-name__grid">
+          <div class="card ab-letter"><span class="ab-letter__big" aria-hidden="true">A</span><div class="ab-letter__name">Anastasia</div><div class="ab-letter__cap">Vocals</div></div>
+          <div class="card ab-letter"><span class="ab-letter__big" aria-hidden="true">R</span><div class="ab-letter__name">Rosetta</div><div class="ab-letter__cap">Vocals</div></div>
+          <div class="card ab-letter"><span class="ab-letter__big" aria-hidden="true">T</span><div class="ab-letter__name">T&#8209;R3X</div><div class="ab-letter__cap">Vocals</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Highlights">
+      <div class="wrap stats__grid">
+        <div><div class="stat__num">5M+</div><div class="stat__cap">YouTube views across official videos</div></div>
+        <div><div class="stat__num">3M+</div><div class="stat__cap">Streams on Spotify</div></div>
+        <div><div class="stat__num">245K+</div><div class="stat__cap">Followers across FB / IG / TikTok</div></div>
+        <div><div class="stat__num">2&times;</div><div class="stat__cap">Back-to-back Best Pacific Group — PMA 2025 &amp; 2026</div></div>
+      </div>
+    </section>
+
+    <section class="ab-qa" aria-labelledby="qa-title">
+      <div class="wrap ab-qa__grid">
+        <div class="ab-qa__side">
+          <div class="label label--coral">Q&amp;A</div>
+          <h2 id="qa-title">The short answers.</h2>
+          <p>Who they are, where they’re from, what they’ve won and how to book them. For the full story, head to the <a class="textlink" href="/#story">homepage</a>.</p>
+          <div class="ab-qa__photo">
+            <img src="/assets/img/news-trophy.jpg" alt="A.R.T holding their Pacific Music Award" width="800" height="450" loading="lazy">
+            <div class="glass">Pacific Music Awards</div>
           </div>
         </div>
-        <div class="about-cta">
-          <a class="btn btn--grad" href="/music/its-complicated/">About the new album</a>
-          <a class="btn btn--soft" href="/#live">Upcoming shows</a>
-          <a class="btn btn--soft" href="/#story">Their story</a>
+        <div class="ab-qa__list">
+            <div class="ab-q">
+              <span class="ab-q__n">01</span>
+              <h3>What does A.R.T stand for?</h3>
+              <p>A.R.T takes its name from the first letters of its three members’ names: Anastasia, Rosetta and T-R3X. The Wellington vocal trio formed in 2013 as schoolmates in Porirua, when they were known as Le Art, and now make R&amp;B, island soul and Poly reggae with IKON Music.</p>
+            </div>
+            <div class="ab-q">
+              <span class="ab-q__n">02</span>
+              <h3>Who are the members of A.R.T?</h3>
+              <p>A.R.T are a three-piece vocal harmony group made up of Anastasia, Rosetta and T-R3X. They met as schoolmates in Porirua, near Wellington, and formed the group in 2013. Together they have won Best Pacific Group at the Pacific Music Awards two years running, in 2025 and 2026.</p>
+            </div>
+            <div class="ab-q">
+              <span class="ab-q__n">03</span>
+              <h3>Where are A.R.T from?</h3>
+              <p>A.R.T are from Wellington, Aotearoa New Zealand. The trio formed in 2013 as schoolmates in Porirua, in the greater Wellington region, and still call it home. Their sound blends R&amp;B, island soul and Poly reggae, and in 2026 they represented Aotearoa on official Prime Ministerial delegations to Samoa and Tonga.</p>
+            </div>
+            <div class="ab-q">
+              <span class="ab-q__n">04</span>
+              <h3>What awards have A.R.T won?</h3>
+              <p>A.R.T won Best Pacific Group at the Pacific Music Awards in both 2025 and 2026, plus the Radio Airplay Award in 2025 and Best Pacific Music Video in 2026 for “Over Now”. They have also been nominated at the Aotearoa Music Awards, including Best Soul/R&amp;B in 2026 and Breakthrough Artist in 2025.</p>
+            </div>
+            <div class="ab-q">
+              <span class="ab-q__n">05</span>
+              <h3>What is A.R.T’s new album?</h3>
+              <p>A.R.T’s debut album, It’s Complicated, was released on 4 December 2026. The ten-track record features guests including Keniye, Tomorrow People, Sammy Johnson and MITI, and includes Look At Me and Die From A Broken Heart. It is streaming now on Spotify, Apple Music and YouTube Music.</p>
+            </div>
+            <div class="ab-q">
+              <span class="ab-q__n">06</span>
+              <h3>How do I book A.R.T?</h3>
+              <p>For booking and management enquiries, email ikonmusicnz@gmail.com, the contact listed on this website. A.R.T have performed for the Duke and Duchess of Sussex and play live shows in New Zealand and Australia. Upcoming dates are listed in the Live section of the homepage.</p>
+            </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ab-book" aria-labelledby="book-title">
+      <div class="wrap">
+        <div class="connect__card">
+          <div class="connect__glow" aria-hidden="true"></div>
+          <div class="connect__inner">
+            <div class="label label--onpink">Bookings &amp; management</div>
+            <h2 id="book-title">Book A.R.T.</h2>
+            <p>For festivals, events and shows, talk to IKON Music, A.R.T’s management.</p>
+            <div class="ab-book__actions">
+              <a class="btn btn--white" href="mailto:ikonmusicnz@gmail.com?subject=Booking%20enquiry%20%E2%80%94%20A.R.T">Email IKON Music</a>
+              <a class="btn btn--glassline" href="/#live">Upcoming shows</a>
+              <a class="btn btn--glassline" href="/music/its-complicated/">The new album</a>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
   </main>
 
-  <footer class="footer" style="margin-top:72px">
+  <footer class="footer" style="margin-top:40px">
     <div class="wrap footer__row">
       <img class="footer__logo" src="/assets/img/logo-dark.png" alt="A.R.T" width="640" height="233">
       <div>3&#8209;piece harmony · R&amp;B · Poly reggae — Wellington, Aotearoa</div>
