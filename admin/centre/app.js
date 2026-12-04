@@ -1958,6 +1958,8 @@
     if (!cfg.editor) { show(head("Website"), h("div", { class: "panel" }, "The website editor isn't connected.")); return; }
     // Drafts belong to whoever made them: start clean if a different person has logged in.
     if (siteState.user !== me.user_id) { siteState.user = me.user_id; siteState.data = { events: null, news: null }; siteState.dirty = { events: false, news: false }; }
+    if (siteState.tab === "inbox" && !me.manager) siteState.tab = "events";
+    if (siteState.tab === "inbox") return siteInboxView();
     const type = siteState.tab, ro = !me.manager;
     if (!siteState.data[type]) {
       if (ro) {
@@ -2030,12 +2032,46 @@
     const tabBtn = (t, label) => h("button", { class: "seg" + (type === t ? " seg--on" : ""), "aria-pressed": String(type === t), onclick: () => { siteState.tab = t; redraw(); } }, label + (siteState.dirty[t] ? " •" : ""));
 
     show(head("Website", h("a", { class: "btn btn--soft btn--sm", href: "../../", target: "_blank", rel: "noopener" }, "View the site")),
-      h("div", { class: "segs", role: "group", "aria-label": "What to edit" }, tabBtn("events", "Events"), tabBtn("news", "News")),
+      h("div", { class: "segs", role: "group", "aria-label": "What to edit" }, tabBtn("events", "Events"), tabBtn("news", "News"), !ro && tabBtn("inbox", "By email")),
       ro && h("p", { class: "muted", style: "margin-bottom:14px" }, "This is what's on the website now. The manager makes changes."),
       assist,
       items.length ? items.map(card) : h("div", { class: "panel empty" }, `No ${type} on the website yet.`),
       !ro && h("button", { class: "addbtn", onclick: () => { items.unshift({}); touch(); redraw(); window.scrollTo(0, 0); } }, `+ Add a blank ${noun}`),
       !ro && h("div", { class: "sendbar" }, h("button", { class: "btn btn--grad", onclick: publish }, "Save and publish"), status));
+  }
+  // Managers only: the address the team can email news links and show posters to, and who it listens to.
+  async function siteInboxView() {
+    const tabBtn = (t, label) => h("button", { class: "seg" + (siteState.tab === t ? " seg--on" : ""), "aria-pressed": String(siteState.tab === t), onclick: () => { siteState.tab = t; siteView(); } }, label + (siteState.dirty[t] ? " •" : ""));
+    const top = [head("Website", h("a", { class: "btn btn--soft btn--sm", href: "../../", target: "_blank", rel: "noopener" }, "View the site")),
+      h("div", { class: "segs", role: "group", "aria-label": "What to edit" }, tabBtn("events", "Events"), tabBtn("news", "News"), tabBtn("inbox", "By email"))];
+    let d;
+    try { d = await editorCall("/api/inbox/senders", { action: "list" }); }
+    catch (e) { show(...top, h("div", { class: "panel" }, e.status === 404 ? "Adding by email isn't switched on for this site yet." : siteErr(e))); return; }
+    const change = async (action, email) => {
+      try { await editorCall("/api/inbox/senders", { action, email }); toast(action === "add" ? "Added. They can email content in now." : "Removed"); siteView(); }
+      catch (e) { toast(siteErr(e), true); }
+    };
+    const email = h("input", { id: "inboxEmail", type: "email", placeholder: "name@example.com", "aria-label": "Email address to allow", autocomplete: "off" });
+    const add = () => { if (email.value.trim()) change("add", email.value.trim()); };
+    email.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
+    const person = (addr) => h("div", { class: "row" },
+      h("div", { class: "row__main" }, h("div", { class: "strong" }, addr)),
+      d.editable && h("div", { class: "row__side" }, h("button", { class: "btn btn--danger btn--sm", "aria-label": "Remove " + addr,
+        onclick: () => confirmBox(`Remove ${addr}?`, "Emails from this address will be turned away. You can add it back any time.", "Remove", () => change("remove", addr)) }, "Remove")));
+    show(...top,
+      h("section", { class: "panel panel--assist" },
+        h("h2", null, "Add to the website by email"),
+        h("p", null, "Send to ", h("a", { class: "strong", href: "mailto:" + d.address }, d.address), " and it's added for you."),
+        h("ul", { class: "tips" },
+          h("li", null, h("span", { class: "strong" }, "News: "), "send the article's link. It goes on the site straight away."),
+          h("li", null, h("span", { class: "strong" }, "A show: "), "attach the poster and type the name, date, venue and ticket link. You get a reply to check, and it goes on the site when you approve it."))),
+      h("section", { class: "panel" },
+        h("h2", null, "Who can email content in"),
+        h("p", { class: "muted", style: "margin-bottom:6px" }, "Only these addresses are listened to. Mail from anyone else is turned away."),
+        d.senders.length ? d.senders.map(person) : h("div", { class: "empty" }, "Nobody can email content in right now. Add an address below."),
+        d.editable
+          ? h("div", { class: "addrow" }, email, h("button", { class: "btn btn--ink", onclick: add }, "Allow this address"))
+          : h("p", { class: "hint", style: "margin-top:14px" }, "This list can't be changed from here yet. Ask whoever looks after the website to switch that on.")));
   }
   window.addEventListener("beforeunload", (e) => { if (siteState.dirty.events || siteState.dirty.news) { e.preventDefault(); e.returnValue = ""; } });
 

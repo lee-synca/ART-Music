@@ -103,8 +103,15 @@ How it is wired (set up 4 Dec 2026):
 - Secrets: `INBOX_SENDERS` (allowed addresses, comma-separated) and `INBOX_RELAY_KEY`
   on the site-editor Worker; the same `INBOX_RELAY_KEY` on the relay.
 
-To change who can send content in: site-editor Worker → **Settings** → **Variables and
-Secrets** → edit `INBOX_SENDERS`.
+To change who can send content in:
+
+- **From the Control Centre** (managers): Website → **By email** → add or remove an
+  address. This needs the `INBOX` key-value store bound to the site-editor Worker
+  (see the commented block in `worker/wrangler.toml`) and the Control Centre login
+  switched on (see "Letting the Control Centre use this Worker" above). Once a manager
+  saves a change there, that list is the one used.
+- **Until then:** site-editor Worker → **Settings** → **Variables and Secrets** → edit
+  the `INBOX_SENDERS` secret.
 
 To redeploy: `npx wrangler deploy --keep-vars` from `art-editor/worker/`, and
 `npx wrangler deploy` from `art-editor/relay/` (signed in to the Ikon Music account).

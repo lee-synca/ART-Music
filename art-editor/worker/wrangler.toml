@@ -16,6 +16,12 @@ ALLOWED_ORIGIN = "https://artmusic.co.nz"
 [ai]
 binding = "AI"
 
+# Where the "who can email content in" list is kept once a manager edits it in the
+# Control Centre. Until a manager saves a change, the list is the INBOX_SENDERS secret.
+[[kv_namespaces]]
+binding = "INBOX"
+id = "cf764d8d099b4d7892292340e31a14e6"
+
 # Secrets are NOT stored here. Set them with:
 #   wrangler secret put GH_TOKEN
 #   wrangler secret put EDITOR_PASSWORD

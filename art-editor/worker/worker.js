@@ -292,6 +292,31 @@ function textFromHtml(html) {
 }
 const TYPE_PATHS = { events: "data/art-events.json", news: "data/art-news.json" };
 
+// The day an article was published, as YYYY-MM-DD (New Zealand time), read from the
+// page itself: its publishing tags first, then its structured data, then a date in
+// the link. Empty if the page doesn't say.
+function publishedDate(html, link) {
+  const found = [];
+  for (const k of ["article:published_time", "og:article:published_time", "article:published", "datePublished", "parsely-pub-date", "sailthru.date", "publish-date", "publishdate", "pubdate", "dc.date.issued", "dcterms.created", "dc.date", "date"]) {
+    found.push(metaTag(html, k));
+  }
+  found.push((html.match(/"datePublished"\s*:\s*"([^"]+)"/i) || [])[1]);
+  found.push((html.match(/itemprop=["']datePublished["'][^>]*(?:content|datetime)=["']([^"']+)["']/i) || [])[1]);
+  found.push((html.match(/(?:content|datetime)=["']([^"']+)["'][^>]*itemprop=["']datePublished["']/i) || [])[1]);
+  found.push((html.match(/<time[^>]+datetime=["']([^"']+)["']/i) || [])[1]);
+  // sites that keep the article in page data ({"publishedAt":"..."}): the first one is the article itself
+  found.push((html.match(/(?:publishedAt|published_at|publishDate|firstPublished)\\?["']\s*:\s*\\?["']([^"'\\]+)/i) || [])[1]);
+  const inLink = String(link || "").match(/\/(20\d\d)[/-](\d{1,2})[/-](\d{1,2})(?:\/|$)/);
+  if (inLink) found.push(`${inLink[1]}-${inLink[2].padStart(2, "0")}-${inLink[3].padStart(2, "0")}`);
+  for (const v of found) {
+    if (!v) continue;
+    const t = Date.parse(String(v).trim());
+    if (Number.isNaN(t) || t < Date.UTC(2000, 0, 1) || t > Date.now() + 2 * 864e5) continue;
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+  }
+  return "";
+}
+
 // A news card from an article link: the page's own title, summary and share image,
 // reframed around A.R.T by AI when it is bound. Used by the editor and the email inbox.
 async function newsFromUrl(env, raw) {
@@ -319,7 +344,7 @@ async function newsFromUrl(env, raw) {
       if (j.tag) tag = j.tag;
     } catch { /* keep page-metadata values */ }
   }
-  return { label: tag, headline, summary, source, link: full, image, image_alt: headline ? headline.slice(0, 80) : "Article image" };
+  return { label: tag, headline, summary, source, link: full, image, image_alt: headline ? headline.slice(0, 80) : "Article image", date: publishedDate(html, res.url || full) };
 }
 
 /* ============================================================
@@ -338,11 +363,14 @@ async function newsFromUrl(env, raw) {
    small relay Worker there (art-editor/relay) receives the mail and hands it to
    /api/inbox here, then bounces or replies as this Worker tells it to.
 
-   Config:  Secret INBOX_SENDERS  = comma-separated email addresses
+   Config:  Secret INBOX_SENDERS  = comma-separated email addresses (the starting list)
+            KV binding INBOX      = where a list edited in the Control Centre is kept (optional)
+            Variable INBOX_ADDRESS = the inbox address shown to the team (optional, has a default)
             Secret INBOX_RELAY_KEY = long random string shared with the relay Worker
             Variable PUBLIC_URL   = this Worker's address (optional, has a default)
    ============================================================ */
 
+const DEFAULT_INBOX_ADDRESS = "news@artmusic.co.nz";
 const DEFAULT_PUBLIC_URL = "https://art-site-editor.flat-union-a317.workers.dev";
 const INBOX_DRAFT_DAYS = 14;
 
@@ -462,8 +490,38 @@ function senderVerified(auth) {
   if (/\bdmarc=fail\b/.test(a)) return "no";
   return /\bdkim=pass\b/.test(a) && /\bspf=pass\b/.test(a) ? "yes" : "unknown";
 }
-function allowedSenders(env) {
+// Who may email content in. A list saved from the Control Centre (kept in the INBOX
+// key-value store) wins; until one is saved, it is the INBOX_SENDERS secret.
+async function inboxSenders(env) {
+  if (env.INBOX) {
+    try {
+      const saved = JSON.parse((await env.INBOX.get("senders")) || "null");
+      if (Array.isArray(saved)) return saved.filter((x) => typeof x === "string");
+    } catch { /* fall back to the secret */ }
+  }
   return String(env.INBOX_SENDERS || "").toLowerCase().split(/[\s,;]+/).filter((x) => x.includes("@"));
+}
+const INBOX_MAX_SENDERS = 30;
+// The Control Centre's "By email" tab: see the list, add an address, take one off.
+async function inboxSendersApi(env, body) {
+  const out = async (status, extra) => ({ status, out: { address: env.INBOX_ADDRESS || DEFAULT_INBOX_ADDRESS, senders: await inboxSenders(env), editable: !!env.INBOX, ...extra } });
+  const action = body.action || "list";
+  if (action === "list") return out(200);
+  if (action !== "add" && action !== "remove") return { status: 400, out: { error: "Unknown action" } };
+  if (!env.INBOX) return { status: 503, out: { error: "The list can't be changed from here yet." } };
+  const email = String(body.email || "").trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@<>,;"']+@[^\s@<>,;"']+\.[a-z]{2,}$/.test(email)) return { status: 400, out: { error: "That doesn't look like an email address." } };
+  let list = await inboxSenders(env);
+  if (action === "add") {
+    if (list.includes(email)) return out(200);
+    if (list.length >= INBOX_MAX_SENDERS) return { status: 400, out: { error: `The list is full (${INBOX_MAX_SENDERS} addresses). Take one off first.` } };
+    list = [...list, email];
+  } else {
+    if (!list.includes(email)) return out(200);
+    list = list.filter((x) => x !== email);
+  }
+  await env.INBOX.put("senders", JSON.stringify(list));
+  return { status: 200, out: { address: env.INBOX_ADDRESS || DEFAULT_INBOX_ADDRESS, senders: list, editable: true } };
 }
 
 const NOT_ARTICLES = /(^|\.)(instagram\.com|facebook\.com|fb\.me|fb\.com|tiktok\.com|linktr\.ee|x\.com|twitter\.com|threads\.net|spotify\.com|apple\.com|youtu\.be|youtube\.com|google\.com|artmusic\.co\.nz|getsynca\.com\.au|whatsapp\.com|wa\.me)$/i;
@@ -490,8 +548,18 @@ function kindOf(mail, links) {
   if (links.some((l) => l.article)) return "news";
   return /\b(gig|show|concert|festival|tickets?|doors|venue|live at)\b/i.test(s + " " + mail.text) ? "event" : "";
 }
-function monthLabel() {
-  return new Intl.DateTimeFormat("en-NZ", { month: "short", year: "numeric", timeZone: "Pacific/Auckland" }).format(new Date());
+// "Aug 2026" for a YYYY-MM-DD day, or for today if the day isn't known.
+function monthLabel(day) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(day || "") ? new Date(day + "T12:00:00Z") : new Date();
+  return new Intl.DateTimeFormat("en-NZ", { month: "short", year: "numeric", timeZone: "Pacific/Auckland" }).format(d);
+}
+// When a news card is from, for ordering: its own date, else the month in its label
+// ("Aug 2026 · Rolling Stone"). Empty if neither says.
+function newsDay(n) {
+  if (n && /^\d{4}-\d{2}-\d{2}$/.test(n.date || "")) return n.date;
+  const m = String((n && n.label) || "").match(/^\s*([A-Za-z]{3,9})\s+(\d{4})\b/);
+  const mon = m ? MONTHS.findIndex((x) => x.startsWith(m[1].toLowerCase().slice(0, 3))) : -1;
+  return mon < 0 ? "" : `${m[2]}-${String(mon + 1).padStart(2, "0")}-15`;
 }
 
 async function inboxNews(env, links) {
@@ -501,12 +569,16 @@ async function inboxNews(env, links) {
       const n = await newsFromUrl(env, l.url);
       if (n.error || !n.headline) { problems.push(`${l.url} (${n.error || "no headline found"})`); continue; }
       const tag = (n.label || "").trim() || n.source;
-      items.push({ label: `${monthLabel()} · ${tag}`, headline: n.headline, summary: n.summary, source: n.source, link: n.link, image: n.image, image_alt: n.image_alt });
+      const item = { label: `${monthLabel(n.date)} · ${tag}`, headline: n.headline, summary: n.summary, source: n.source, link: n.link, image: n.image, image_alt: n.image_alt };
+      if (n.date) item.date = n.date;
+      items.push(item);
     } catch (e) { problems.push(`${l.url} (${String(e.message || e).slice(0, 80)})`); }
   }
   return { items, problems };
 }
-// Newest first; a link that is already on the site is left alone.
+// Newest first, by the day each article was published. A new card goes in above the
+// first card that is older than it; cards with no date stay where they are. A link
+// that is already on the site is left alone.
 async function addNews(env, items) {
   const dir = env.SITE_DIR ? env.SITE_DIR + "/" : "";
   const path = dir + TYPE_PATHS.news;
@@ -515,7 +587,16 @@ async function addNews(env, items) {
   const key = (u) => String(u || "").replace(/^https?:\/\/(www\.)?/, "").replace(/[/?#]+$/, "").toLowerCase();
   const fresh = items.filter((n) => !list.some((x) => key(x.link) === key(n.link)));
   if (!fresh.length) return 0;
-  await ghPut(env, path, utf8ToB64(JSON.stringify({ news: [...fresh, ...list] }, null, 2) + "\n"),
+  for (const n of fresh) {
+    const day = newsDay(n);
+    let at = 0; // an article with no date of its own is treated as new
+    if (day) {
+      at = list.findIndex((x) => { const d = newsDay(x); return d && d <= day; });
+      if (at < 0) at = list.length;
+    }
+    list.splice(at, 0, n);
+  }
+  await ghPut(env, path, utf8ToB64(JSON.stringify({ news: list }, null, 2) + "\n"),
     "Email inbox: add news " + fresh.map((n) => n.headline).join("; ").slice(0, 120));
   return fresh.length;
 }
@@ -669,7 +750,7 @@ async function sendReply(env, message, mail, text) {
 
 async function handleInboxEmail(message, env) {
   const mail = readEmail(new Uint8Array(await new Response(message.raw).arrayBuffer()));
-  const allowed = allowedSenders(env);
+  const allowed = await inboxSenders(env);
   const envelope = String(message.from || "").toLowerCase();
   // Auto-replies and mailing lists never get an answer (no mail loops).
   const hdr = (k) => (message.headers && message.headers.get && message.headers.get(k)) || "";
@@ -714,7 +795,7 @@ export default {
     try {
       // Unauthenticated health/version check.
       if (url.pathname === "/api/version") {
-        return json(env, 200, { version: "2026-12-05", aiBound: !!env.AI, centreLogin: !!(env.SUPABASE_URL && env.SUPABASE_KEY), crmSync: !!(env.CRM_KEY && env.CRM_KEY.length >= 32), inbox: allowedSenders(env).length > 0, inboxRelay: !!(env.INBOX_RELAY_KEY && env.INBOX_RELAY_KEY.length >= 32), endpoints: ["login", "load", "save", "upload", "parse-url", "parse-poster", "crm/event"] });
+        return json(env, 200, { version: "2026-12-05", aiBound: !!env.AI, centreLogin: !!(env.SUPABASE_URL && env.SUPABASE_KEY), crmSync: !!(env.CRM_KEY && env.CRM_KEY.length >= 32), inbox: (await inboxSenders(env)).length > 0, inboxEditable: !!env.INBOX, inboxRelay: !!(env.INBOX_RELAY_KEY && env.INBOX_RELAY_KEY.length >= 32), endpoints: ["login", "load", "save", "upload", "parse-url", "parse-poster", "crm/event", "inbox/senders"] });
       }
       // Mail handed over by the relay Worker that sits in the domain's own Cloudflare
       // account. It gets back what to do with the message: bounce it, or send a reply.
@@ -765,6 +846,11 @@ export default {
         if (url.pathname !== "/api/upload") return json(env, 403, { error: "Not allowed" });
       } else if (!(await validSession(env, auth)) && !(await isCentreManager(env, auth))) {
         return json(env, 401, { error: "Not logged in" });
+      }
+
+      if (url.pathname === "/api/inbox/senders" && request.method === "POST") {
+        const r = await inboxSendersApi(env, await request.json());
+        return json(env, r.status, r.out);
       }
 
       if (url.pathname === "/api/load" && request.method === "POST") {
