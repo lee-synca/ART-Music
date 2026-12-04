@@ -107,7 +107,7 @@ export function cannedDraft(release) {
       "A.R.T",
     ].join("\n\n"),
     caption_teaser: `Something new is coming${when ? ` ${when}` : " soon"}. ${title}. #ART #newmusic #islandreggae`,
-    caption_release_day: `${title} is out now. Three voices, one harmony. Link in bio. #ART #outnow #newmusic`,
+    caption_release_day: `${title} is out now. Pacific vocal harmonies. Link in bio. #ART #outnow #newmusic`,
     caption_story: `${title} is finally yours. [Test mode: add the story behind the ${kind} here.] Thank you for listening and sharing. #ART #islandreggae #aotearoa`,
   };
 }
