@@ -1,49 +1,14 @@
 {
   "news": [
     {
-      "label": "Dec 2026 · MMF AOTEAROA",
-      "headline": "A.R.T Release New EP Blank Canvas",
-      "summary": "Wellington based female trio A.R.T have released their EP Blank Canvas, marking a clear shift in direction for the group. Known for their three part harmonies and…",
-      "source": "MMF AOTEAROA",
-      "link": "https://www.mmf.co.nz/news-pages/2026/2/4/1540g93exvx7w656c5g0d40w0q7qin-mk66j-def5r-wzk7g-zl3cm-hc74b-fcng3-6nzdp-3tglh-rn3m9-8fyjj-d5wwb",
-      "image": "http://static1.squarespace.com/static/576b9e15ebbd1aee23ef2c12/576ba1645016e1c12435e944/69a8c56ec768cd152633c945/1772668564836/MMF+WEBSITENEWLETTER+TEMPLATE+2021+-+2026-03-05T125057.699.png?format=1500w",
-      "image_alt": "A.R.T Release New EP Blank Canvas"
-    },
-    {
-      "label": "Dec 2026 · TP+",
-      "headline": "A.R.T release new single ‘Look At Me’",
-      "summary": "Fresh off from taking home FLAVA Best Pacific Group at the 2026 Pacific Music Awards, Wellington trio A.R.T is keeping the momentum going with their latest single,…",
-      "source": "TP+",
-      "link": "https://tpplus.co.nz/arts-music/a-r-t-release-new-single-look-at-me/",
-      "image": "https://tpplus.co.nz/wp-content/uploads/2026/09/2.-A.R.T-scaled.jpg",
-      "image_alt": "A.R.T release new single ‘Look At Me’"
-    },
-    {
-      "label": "Dec 2026 · PMN | Pacific Media Network",
-      "headline": "A.R.T sets new Pacific music pace with ‘First Thursday’ releases",
-      "summary": "Porirua’s award-winning trio open up about their musical journey, and launch a monthly music project, starting with ‘Over Now’.",
-      "source": "PMN | Pacific Media Network",
-      "link": "https://pmn.co.nz/read/entertainment/a-r-t-sets-new-pacific-music-pace-with-first-thursday-releases",
-      "image": "https://cdn.sanity.io/images/vl4boe2z/production/e16138a5dce0588fff604bfac5183fadd56f8b5e-1600x960.png",
-      "image_alt": "A.R.T sets new Pacific music pace with ‘First Thursday’ releases"
-    },
-    {
-      "label": "Dec 2026 · RNZ",
-      "headline": "Pacific trio create chart topping hits",
-      "summary": "Rising Pacific music group A.R.T's single, Easy, soared to the top of the Urban Radio Scope chart as the most-played Kiwi song, in late 2024.",
-      "source": "RNZ",
-      "link": "https://www.rnz.co.nz/news/pacific/538257/pacific-trio-create-chart-topping-hits",
-      "image": "https://media.rnztools.nz/rnz/image/upload/s--iz6t_UDj--/t_tohu-badge-facebook/f_auto/q_auto/4KKOCJT_ART_PMAs_jpg",
-      "image_alt": "Pacific trio create chart topping hits"
-    },
-    {
       "label": "Dec 2026 · Now to Love - New Zealand",
       "headline": "From Porirua to Popstars: ART on fame and conflict",
       "summary": "Being rejected by a reality TV show has only fuelled award-winning trio ART to succeed. Their debut album 'It's Complicated' is out now.",
       "source": "Now to Love - New Zealand",
       "link": "https://www.nowtolove.co.nz/news/local-news/from-porirua-to-popstars-art-on-fame-and-conflict/",
       "image": "https://api.photon.aremedia.net.au/wp-content/uploads/sites/8/2026/12/popstars-art-6b10d33b6fd1a.jpg?resize=1200%2C630&format=auto",
-      "image_alt": "From Porirua to Popstars: ART on fame and conflict"
+      "image_alt": "From Porirua to Popstars: ART on fame and conflict",
+      "date": "2026-12-04"
     },
     {
       "label": "Dec 2026 · Empty Spaces",
@@ -52,7 +17,18 @@
       "source": "Empty Spaces",
       "link": "https://www.emptyspaces.co.nz/a-r-t-have-made-an-album-on-love-life-and-embracing-the-all-complicated-bits/",
       "image": "https://storage.ghost.io/c/5b/32/5b326593-f15d-4829-868d-c5cdac164009/content/images/size/w1200/2026/12/hero-desktop-1.jpg",
-      "image_alt": "A.R.T have made an album on love, life, and embracing the all complicated bits"
+      "image_alt": "A.R.T have made an album on love, life, and embracing the all complicated bits",
+      "date": "2026-12-04"
+    },
+    {
+      "label": "Sep 2026 · TP+",
+      "headline": "A.R.T release new single ‘Look At Me’",
+      "summary": "Fresh off from taking home FLAVA Best Pacific Group at the 2026 Pacific Music Awards, Wellington trio A.R.T is keeping the momentum going with their latest single,…",
+      "source": "TP+",
+      "link": "https://tpplus.co.nz/arts-music/a-r-t-release-new-single-look-at-me/",
+      "image": "https://tpplus.co.nz/wp-content/uploads/2026/09/2.-A.R.T-scaled.jpg",
+      "image_alt": "A.R.T release new single ‘Look At Me’",
+      "date": "2026-09-03"
     },
     {
       "label": "2026 · Awards",
@@ -61,7 +37,8 @@
       "source": "RNZ",
       "link": "https://www.rnz.co.nz/life/music/all-the-winners-at-the-2026-pacific-music-awards",
       "image": "assets/img/news-pma26.jpg",
-      "image_alt": "A.R.T press portrait"
+      "image_alt": "A.R.T press portrait",
+      "date": "2026-08-12"
     },
     {
       "label": "Aug 2026 · Rolling Stone",
@@ -70,34 +47,8 @@
       "source": "Rolling Stone",
       "link": "https://au.rollingstone.com/music/music-features/art-interview-pacific-music-awards-tour-more-99680",
       "image": "assets/img/news-rs-tour.jpg",
-      "image_alt": "A.R.T in red studio light"
-    },
-    {
-      "label": "Jun 2026 · Rolling Stone",
-      "headline": "Meet A.R.T, the female vocal group you need to know about",
-      "summary": "The R&B-reggae fusion, First Thursdays, and where the trio go next.",
-      "source": "Rolling Stone",
-      "link": "https://au.rollingstone.com/music/music-features/art-interview-up-and-coming-aotearoa-artists-97207",
-      "image": "assets/img/news-rs-meet.jpg",
-      "image_alt": "A.R.T in white studio outfits"
-    },
-    {
-      "label": "2026 · Muzic.NZ",
-      "headline": "A.R.T release new EP ‘Blank Canvas’",
-      "summary": "A reset built from the ground up — featuring ‘Over Now’ and focus track ‘Full Attention’.",
-      "source": "Muzic.NZ",
-      "link": "https://www.muzic.nz/news/a-r-t-release-new-ep-blank-canvas/",
-      "image": "assets/img/ep-blankcanvas.jpg",
-      "image_alt": "Blank Canvas EP cover art"
-    },
-    {
-      "label": "2025 · Awards",
-      "headline": "Best Group at the Pacific Music Awards",
-      "summary": "A.R.T take home Best Pacific Group and the 2025 Radio Airplay Award.",
-      "source": "TP+",
-      "link": "https://tpplus.co.nz/arts-music/a-r-t-2025-pacific-music-awards/",
-      "image": "assets/img/news-trophy.jpg",
-      "image_alt": "A.R.T holding their award"
+      "image_alt": "A.R.T in red studio light",
+      "date": "2026-08-11"
     },
     {
       "label": "Interview · Muzic.NZ",
@@ -106,7 +57,68 @@
       "source": "Muzic.NZ",
       "link": "https://www.muzic.nz/interviews/mnz-interview-a-r-t",
       "image": "assets/img/news-mnz.jpg",
-      "image_alt": "A.R.T press photo"
+      "image_alt": "A.R.T press photo",
+      "date": "2026-07-29"
+    },
+    {
+      "label": "Jun 2026 · Rolling Stone",
+      "headline": "Meet A.R.T, the female vocal group you need to know about",
+      "summary": "The R&B-reggae fusion, First Thursdays, and where the trio go next.",
+      "source": "Rolling Stone",
+      "link": "https://au.rollingstone.com/music/music-features/art-interview-up-and-coming-aotearoa-artists-97207",
+      "image": "assets/img/news-rs-meet.jpg",
+      "image_alt": "A.R.T in white studio outfits",
+      "date": "2026-06-18"
+    },
+    {
+      "label": "2026 · Muzic.NZ",
+      "headline": "A.R.T release new EP ‘Blank Canvas’",
+      "summary": "A reset built from the ground up — featuring ‘Over Now’ and focus track ‘Full Attention’.",
+      "source": "Muzic.NZ",
+      "link": "https://www.muzic.nz/news/a-r-t-release-new-ep-blank-canvas/",
+      "image": "assets/img/ep-blankcanvas.jpg",
+      "image_alt": "Blank Canvas EP cover art",
+      "date": "2026-03-06"
+    },
+    {
+      "label": "Mar 2026 · MMF AOTEAROA",
+      "headline": "A.R.T Release New EP Blank Canvas",
+      "summary": "Wellington based female trio A.R.T have released their EP Blank Canvas, marking a clear shift in direction for the group. Known for their three part harmonies and…",
+      "source": "MMF AOTEAROA",
+      "link": "https://www.mmf.co.nz/news-pages/2026/2/4/1540g93exvx7w656c5g0d40w0q7qin-mk66j-def5r-wzk7g-zl3cm-hc74b-fcng3-6nzdp-3tglh-rn3m9-8fyjj-d5wwb",
+      "image": "http://static1.squarespace.com/static/576b9e15ebbd1aee23ef2c12/576ba1645016e1c12435e944/69a8c56ec768cd152633c945/1772668564836/MMF+WEBSITENEWLETTER+TEMPLATE+2021+-+2026-03-05T125057.699.png?format=1500w",
+      "image_alt": "A.R.T Release New EP Blank Canvas",
+      "date": "2026-03-05"
+    },
+    {
+      "label": "Feb 2026 · PMN | Pacific Media Network",
+      "headline": "A.R.T sets new Pacific music pace with ‘First Thursday’ releases",
+      "summary": "Porirua’s award-winning trio open up about their musical journey, and launch a monthly music project, starting with ‘Over Now’.",
+      "source": "PMN | Pacific Media Network",
+      "link": "https://pmn.co.nz/read/entertainment/a-r-t-sets-new-pacific-music-pace-with-first-thursday-releases",
+      "image": "https://cdn.sanity.io/images/vl4boe2z/production/e16138a5dce0588fff604bfac5183fadd56f8b5e-1600x960.png",
+      "image_alt": "A.R.T sets new Pacific music pace with ‘First Thursday’ releases",
+      "date": "2026-02-12"
+    },
+    {
+      "label": "2025 · Awards",
+      "headline": "Best Group at the Pacific Music Awards",
+      "summary": "A.R.T take home Best Pacific Group and the 2025 Radio Airplay Award.",
+      "source": "TP+",
+      "link": "https://tpplus.co.nz/arts-music/a-r-t-2025-pacific-music-awards/",
+      "image": "assets/img/news-trophy.jpg",
+      "image_alt": "A.R.T holding their award",
+      "date": "2025-08-25"
+    },
+    {
+      "label": "Jan 2025 · RNZ",
+      "headline": "Pacific trio create chart topping hits",
+      "summary": "Rising Pacific music group A.R.T's single, Easy, soared to the top of the Urban Radio Scope chart as the most-played Kiwi song, in late 2024.",
+      "source": "RNZ",
+      "link": "https://www.rnz.co.nz/news/pacific/538257/pacific-trio-create-chart-topping-hits",
+      "image": "https://media.rnztools.nz/rnz/image/upload/s--iz6t_UDj--/t_tohu-badge-facebook/f_auto/q_auto/4KKOCJT_ART_PMAs_jpg",
+      "image_alt": "Pacific trio create chart topping hits",
+      "date": "2025-01-06"
     }
   ]
 }
