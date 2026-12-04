@@ -1,0 +1,12 @@
+# The relay for the A.R.T website inbox. Deploys to the Cloudflare account that
+# holds artmusic.co.nz (Ikon Music), NOT the account the site-editor Worker is in.
+name = "art-inbox-relay"
+main = "relay.js"
+compatibility_date = "2026-09-01"
+account_id = "aaf1904aad5586c56c6617ec1328e352"
+workers_dev = false
+
+[vars]
+INBOX_URL = "https://art-site-editor.flat-union-a317.workers.dev/api/inbox"
+
+# Secret (not stored here):  wrangler secret put INBOX_RELAY_KEY

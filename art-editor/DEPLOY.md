@@ -77,3 +77,44 @@ there is only one place that holds the GitHub key. To switch that on:
 The shared editor password keeps working alongside. Once everyone uses the Control
 Centre, remove it by deleting the `EDITOR_PASSWORD` secret: password logins then fail
 and only Control Centre managers can save.
+
+## Taking news links and shows by email
+
+The team can email content to the site instead of logging in to the editor:
+
+- **An article link** becomes a News card and is published straight away.
+- **A show** (poster attached, details typed in the email) becomes a draft. The sender
+  gets a reply with the details it read and an approve link. Nothing is added until
+  they tap it. Approve links last 14 days.
+
+Only addresses on the allowed list are listened to. Mail from anyone else is bounced.
+If Cloudflare can't confirm a message really came from the sender's address, news is
+held for approval too instead of being published.
+
+How it is wired (set up 4 Dec 2026):
+
+- `artmusic.co.nz` is in the **Ikon Music** Cloudflare account. The site-editor Worker
+  is in a different account, and Cloudflare only routes a domain's mail to a Worker in
+  the same account. So a small relay Worker, **`art-inbox-relay`** (`art-editor/relay/`),
+  sits in the Ikon Music account. It hands each message to `/api/inbox` on the
+  site-editor Worker and then bounces or replies as it is told.
+- Email Routing is on for `artmusic.co.nz`, with one rule: `news@artmusic.co.nz` →
+  Worker `art-inbox-relay`. Everything else to the domain is dropped.
+- Secrets: `INBOX_SENDERS` (allowed addresses, comma-separated) and `INBOX_RELAY_KEY`
+  on the site-editor Worker; the same `INBOX_RELAY_KEY` on the relay.
+
+To change who can send content in: site-editor Worker → **Settings** → **Variables and
+Secrets** → edit `INBOX_SENDERS`.
+
+To redeploy: `npx wrangler deploy --keep-vars` from `art-editor/worker/`, and
+`npx wrangler deploy` from `art-editor/relay/` (signed in to the Ikon Music account).
+
+Check: `https://<worker-url>/api/version` shows `"inbox": true` and `"inboxRelay": true`.
+
+Tips for senders:
+
+- News: just paste the article link. Up to three links per email.
+- Shows: attach the poster (JPG or PNG) and type the name, date, venue and ticket link.
+  Starting the subject with `Event:` or `News:` forces which one it is.
+
+To turn it off, delete the `news@` routing rule in the Ikon Music account (or the `INBOX_SENDERS` secret).

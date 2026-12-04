@@ -15,6 +15,8 @@
      Variables: GH_OWNER, GH_REPO, GH_BRANCH, SITE_DIR, ALLOWED_ORIGIN
      Optional, to accept Control Centre logins:
        Variables: SUPABASE_URL (https://xxxx.supabase.co), SUPABASE_KEY (the publishable key)
+     Optional, to take news links and shows by email (see "Email inbox" below):
+       Secret: INBOX_SENDERS (comma-separated addresses allowed to email content in)
      Optional, to let the Ikon CRM put gigs on the site:
        Secret: CRM_KEY (a long random string, 32+ characters; the same value is saved in the CRM)
    Binding (for auto-fill):  Workers AI, variable name  AI
@@ -290,6 +292,421 @@ function textFromHtml(html) {
 }
 const TYPE_PATHS = { events: "data/art-events.json", news: "data/art-news.json" };
 
+// A news card from an article link: the page's own title, summary and share image,
+// reframed around A.R.T by AI when it is bound. Used by the editor and the email inbox.
+async function newsFromUrl(env, raw) {
+  const { res, full, html } = await fetchHtml(raw);
+  if (!res.ok) return { error: `Couldn't open that link (${res.status})` };
+  const host = new URL(res.url || full).hostname.replace(/^www\./, "");
+  let headline = metaTag(html, "og:title") || decodeEntities((html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || "").trim();
+  headline = headline.replace(/\s*[|–—-]\s*[^|–—-]{1,40}$/, "").trim(); // drop " | Site" suffix
+  let summary = metaTag(html, "og:description") || metaTag(html, "description") || "";
+  if (summary.length > 170) summary = summary.slice(0, 167).replace(/\s+\S*$/, "") + "…";
+  // Use the article's own share image directly (og:images are made to be embedded,
+  // so this shows instantly with no site rebuild). The editor can replace it.
+  let image = "";
+  const og = metaTag(html, "og:image") || metaTag(html, "twitter:image");
+  if (og) image = new URL(og, res.url || full).href;
+  const source = metaTag(html, "og:site_name") || host;
+
+  // Read the article with AI and reframe it around A.R.T (falls back to page metadata).
+  let tag = "";
+  if (env.AI) {
+    try {
+      const j = await reframeNews(env, html);
+      if (j.headline) headline = j.headline;
+      if (j.summary) summary = j.summary;
+      if (j.tag) tag = j.tag;
+    } catch { /* keep page-metadata values */ }
+  }
+  return { label: tag, headline, summary, source, link: full, image, image_alt: headline ? headline.slice(0, 80) : "Article image" };
+}
+
+/* ============================================================
+   Email inbox
+   ------------------------------------------------------------
+   Mail sent to the site's inbox address (Cloudflare Email Routing -> this
+   Worker) becomes site content:
+     - an article link  -> a News card, published straight away
+     - a show (poster and/or details) -> an Events draft; the sender gets a
+       reply with an approve link and it goes on the site when they confirm.
+   Only people on the allowed list are listened to, and only when Cloudflare
+   confirms the mail really came from their address. Anything it can't
+   confirm is held for approval instead of published.
+
+   The site's domain is in a different Cloudflare account from this Worker, so a
+   small relay Worker there (art-editor/relay) receives the mail and hands it to
+   /api/inbox here, then bounces or replies as this Worker tells it to.
+
+   Config:  Secret INBOX_SENDERS  = comma-separated email addresses
+            Secret INBOX_RELAY_KEY = long random string shared with the relay Worker
+            Variable PUBLIC_URL   = this Worker's address (optional, has a default)
+   ============================================================ */
+
+const DEFAULT_PUBLIC_URL = "https://art-site-editor.flat-union-a317.workers.dev";
+const INBOX_DRAFT_DAYS = 14;
+
+function binOf(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return s;
+}
+function bytesOfBin(bin) {
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i) & 255;
+  return u;
+}
+function decodeText(bin, charset) {
+  try { return new TextDecoder(charset || "utf-8").decode(bytesOfBin(bin)); }
+  catch { return new TextDecoder("utf-8").decode(bytesOfBin(bin)); }
+}
+function qpDecode(s, isHeader) {
+  if (isHeader) s = s.replace(/_/g, " ");
+  return s.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+function b64ToBin(s) {
+  try { return atob(s.replace(/[^A-Za-z0-9+/=]/g, "")); } catch { return ""; }
+}
+// "=?UTF-8?B?...?=" style header words -> text
+function decodeWords(v) {
+  return String(v || "")
+    .replace(/(\?=)\s+(=\?)/g, "$1$2")
+    .replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (_, cs, e, data) =>
+      decodeText(e.toUpperCase() === "B" ? b64ToBin(data) : qpDecode(data, true), cs));
+}
+function parseHeaders(block) {
+  const h = {};
+  for (const line of block.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/)) {
+    const i = line.indexOf(":");
+    if (i < 1) continue;
+    const k = line.slice(0, i).trim().toLowerCase();
+    const v = line.slice(i + 1).trim();
+    h[k] = h[k] ? h[k] + "\n" + v : v;
+  }
+  return h;
+}
+function headerParams(v) {
+  const out = { value: String(v || "").split(";")[0].trim().toLowerCase(), params: {} };
+  const re = /;\s*([\w*-]+)\s*=\s*(?:"([^"]*)"|([^;\s]*))/g;
+  let m;
+  while ((m = re.exec(String(v || "")))) out.params[m[1].toLowerCase().replace(/\*$/, "")] = m[2] != null ? m[2] : m[3];
+  return out;
+}
+// Every leaf part of a message (text, html, attachments), decoded.
+function mimeLeaves(bin, depth) {
+  const cut = bin.search(/\r?\n\r?\n/);
+  const head = cut < 0 ? bin : bin.slice(0, cut);
+  const body = cut < 0 ? "" : bin.slice(cut).replace(/^\r?\n\r?\n/, "");
+  const headers = parseHeaders(head);
+  const ct = headerParams(headers["content-type"] || "text/plain");
+  if (ct.value.startsWith("multipart/") && ct.params.boundary && (depth || 0) < 6) {
+    const out = [];
+    const chunks = body.split("--" + ct.params.boundary);
+    for (let i = 1; i < chunks.length; i++) {
+      if (chunks[i].startsWith("--")) break;
+      out.push(...mimeLeaves(chunks[i].replace(/^[ \t]*\r?\n/, "").replace(/\r?\n$/, ""), (depth || 0) + 1));
+    }
+    return out;
+  }
+  const cte = (headers["content-transfer-encoding"] || "").toLowerCase();
+  const data = cte === "base64" ? b64ToBin(body) : cte === "quoted-printable" ? qpDecode(body) : body;
+  const cd = headerParams(headers["content-disposition"] || "");
+  let filename = cd.params.filename || ct.params.name || "";
+  if (/^[\w-]+'[^']*'/.test(filename)) { // RFC 5987: utf-8''name%20here.jpg
+    try { filename = decodeURIComponent(filename.replace(/^[\w-]+'[^']*'/, "")); } catch { /* keep as sent */ }
+  }
+  return [{ type: ct.value, charset: ct.params.charset, filename: decodeWords(filename), data }];
+}
+function addressOf(v) {
+  const m = String(v || "").match(/<([^<>\s]+@[^<>\s]+)>/) || String(v || "").match(/([^\s<>"',;]+@[^\s<>"',;]+)/);
+  return m ? m[1].toLowerCase() : "";
+}
+function readEmail(rawBytes) {
+  const bin = binOf(rawBytes);
+  const cut = bin.search(/\r?\n\r?\n/);
+  const headers = parseHeaders(cut < 0 ? bin : bin.slice(0, cut));
+  const leaves = mimeLeaves(bin, 0);
+  let text = "", html = "";
+  const images = [];
+  for (const p of leaves) {
+    if (p.type === "text/plain" && !p.filename) text += decodeText(p.data, p.charset) + "\n";
+    else if (p.type === "text/html" && !p.filename) html += decodeText(p.data, p.charset) + "\n";
+    else if (/^image\/(jpeg|jpg|png|webp)$/.test(p.type) && p.data.length > 30000) { // skips signature logos
+      images.push({ type: p.type, filename: p.filename || "poster." + p.type.split("/")[1].replace("jpeg", "jpg"), data: p.data });
+    }
+  }
+  if (!text.trim() && html) text = textFromHtml(html.replace(/<br\s*\/?>|<\/p>|<\/div>/gi, "\n"));
+  // Drop the quoted thread and the signature: only what the sender wrote counts.
+  const own = text.split(/\r?\n/).filter((l) => !/^\s*>/.test(l)).join("\n")
+    .split(/\n\s*(?:-- |On .{5,80} wrote:|From: .+|-{2,} ?Forwarded message ?-{2,})\s*\n/)[0];
+  const forwarded = /-{2,} ?Forwarded message ?-{2,}/i.test(text) ? text : own;
+  const hrefs = [...html.matchAll(/href=["'](https?:\/\/[^"']+)["']/gi)].map((m) => decodeEntities(m[1]));
+  return {
+    subject: decodeWords(headers.subject || "").trim(),
+    from: addressOf(decodeWords(headers.from || "")),
+    messageId: (headers["message-id"] || "").split("\n")[0].trim(),
+    auth: headers["authentication-results"] || "",
+    text: (forwarded || "").trim(),
+    hrefs, images,
+  };
+}
+
+// Cloudflare stamps each inbound message with its own SPF/DKIM/DMARC verdict.
+// "yes" = it confirms the From address; "no" = it says the mail is forged;
+// "unknown" = no verdict to read, so nothing is published without approval.
+function senderVerified(auth) {
+  const lines = String(auth || "").split("\n").filter((l) => /cloudflare/i.test(l.split(";")[0]));
+  if (!lines.length) return "unknown";
+  const a = lines.join(" ").toLowerCase();
+  if (/\bdmarc=pass\b/.test(a)) return "yes";
+  if (/\bdmarc=fail\b/.test(a)) return "no";
+  return /\bdkim=pass\b/.test(a) && /\bspf=pass\b/.test(a) ? "yes" : "unknown";
+}
+function allowedSenders(env) {
+  return String(env.INBOX_SENDERS || "").toLowerCase().split(/[\s,;]+/).filter((x) => x.includes("@"));
+}
+
+const NOT_ARTICLES = /(^|\.)(instagram\.com|facebook\.com|fb\.me|fb\.com|tiktok\.com|linktr\.ee|x\.com|twitter\.com|threads\.net|spotify\.com|apple\.com|youtu\.be|youtube\.com|google\.com|artmusic\.co\.nz|getsynca\.com\.au|whatsapp\.com|wa\.me)$/i;
+const TICKET_SITES = /ticket|eventfinda|humanitix|eventbrite|moshtix|flicket|undertheradar|dice\.fm|trybooking|oztix|events\.|\/events?\//i;
+function linksIn(mail) {
+  const found = (mail.text.match(/https?:\/\/[^\s<>"')\]]+/gi) || []).map((u) => u.replace(/[.,;:!?]+$/, ""));
+  const all = found.length ? found : mail.hrefs;
+  const seen = new Set(), out = [];
+  for (const u of all) {
+    let host;
+    try { host = new URL(u).hostname; } catch { continue; }
+    if (seen.has(u) || /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(u) || /unsubscribe|mailto:/i.test(u)) continue;
+    seen.add(u);
+    out.push({ url: u, host, ticket: TICKET_SITES.test(u), article: !NOT_ARTICLES.test(host) });
+  }
+  return out;
+}
+function kindOf(mail, links) {
+  const s = mail.subject.replace(/^((re|fwd?|fw)\s*:\s*)+/i, "");
+  if (/^\s*(event|gig|show|tour|concert|festival)s?\b/i.test(s)) return "event";
+  if (/^\s*(news|article|press|story|review|interview)s?\b/i.test(s)) return "news";
+  if (mail.images.length) return "event";
+  if (links.some((l) => l.ticket)) return "event";
+  if (links.some((l) => l.article)) return "news";
+  return /\b(gig|show|concert|festival|tickets?|doors|venue|live at)\b/i.test(s + " " + mail.text) ? "event" : "";
+}
+function monthLabel() {
+  return new Intl.DateTimeFormat("en-NZ", { month: "short", year: "numeric", timeZone: "Pacific/Auckland" }).format(new Date());
+}
+
+async function inboxNews(env, links) {
+  const items = [], problems = [];
+  for (const l of links.filter((x) => x.article && !x.ticket).slice(0, 3)) {
+    try {
+      const n = await newsFromUrl(env, l.url);
+      if (n.error || !n.headline) { problems.push(`${l.url} (${n.error || "no headline found"})`); continue; }
+      const tag = (n.label || "").trim() || n.source;
+      items.push({ label: `${monthLabel()} · ${tag}`, headline: n.headline, summary: n.summary, source: n.source, link: n.link, image: n.image, image_alt: n.image_alt });
+    } catch (e) { problems.push(`${l.url} (${String(e.message || e).slice(0, 80)})`); }
+  }
+  return { items, problems };
+}
+// Newest first; a link that is already on the site is left alone.
+async function addNews(env, items) {
+  const dir = env.SITE_DIR ? env.SITE_DIR + "/" : "";
+  const path = dir + TYPE_PATHS.news;
+  const data = (await ghGetJson(env, path)) || { news: [] };
+  const list = Array.isArray(data.news) ? data.news : [];
+  const key = (u) => String(u || "").replace(/^https?:\/\/(www\.)?/, "").replace(/[/?#]+$/, "").toLowerCase();
+  const fresh = items.filter((n) => !list.some((x) => key(x.link) === key(n.link)));
+  if (!fresh.length) return 0;
+  await ghPut(env, path, utf8ToB64(JSON.stringify({ news: [...fresh, ...list] }, null, 2) + "\n"),
+    "Email inbox: add news " + fresh.map((n) => n.headline).join("; ").slice(0, 120));
+  return fresh.length;
+}
+
+async function inboxEvent(env, mail, links) {
+  const ticket = links.find((l) => l.ticket) || links.find((l) => l.article) || null;
+  let poster = "", seen = {}, typed = {}, page = "";
+  if (mail.images.length) {
+    const img = mail.images[0];
+    const b64 = btoa(img.data);
+    poster = await commitImage(env, img.filename, b64);
+    if (env.AI) {
+      try {
+        seen = await aiVisionJson(env, b64,
+          "You read event and concert posters accurately and reply with ONLY one valid JSON object, no other text. Do not guess or invent details.",
+          'Extract from this poster: {"name":"","date_display":"","venue":"","lineup":""}. ' +
+          "name = the biggest title (the event or festival name). date_display = the date(s) exactly as printed. " +
+          "venue = the venue and city/town. lineup = all the performing acts, comma-separated. " +
+          'Use "" for anything not shown.', 600);
+      } catch { /* fall back to what was typed */ }
+    }
+  }
+  if (ticket) {
+    try {
+      const { res, full, html } = await fetchHtml(ticket.url);
+      if (res.ok) {
+        page = [metaTag(html, "og:title"), metaTag(html, "og:description")].filter(Boolean).join(" — ").slice(0, 600);
+        const og = metaTag(html, "og:image") || metaTag(html, "twitter:image");
+        if (!poster && og) poster = new URL(og, res.url || full).href;
+      }
+    } catch { /* the ticket page is a bonus, not required */ }
+  }
+  const subject = mail.subject.replace(/^((re|fwd?|fw)\s*:\s*)+/i, "").replace(/^\s*(event|gig|show)s?\s*[:\-–]\s*/i, "").trim();
+  if (env.AI && (mail.text || page || subject)) {
+    try {
+      typed = await aiJson(env,
+        "You pull show details out of emails for the website of A.R.T, a music trio from Wellington, New Zealand. You reply with ONLY one valid JSON object and no other text. Never guess or invent a detail.",
+        'Return {"name":"","date_display":"","venue":"","lineup":""}. name = the show or festival name. ' +
+        'date_display = the date written out in full like "Saturday 21 November 2026", only if a date is given. ' +
+        "venue = the venue and town. lineup = one sentence on who is playing, only from what is written. " +
+        'Use "" for anything not stated.\nSubject: ' + subject + "\nEmail: " + mail.text.slice(0, 2500) + (page ? "\nTicket page: " + page : ""), 400);
+    } catch { /* fall back to the poster reading */ }
+  }
+  const pick = (k, n) => String(typed[k] || seen[k] || "").trim().slice(0, n);
+  const ev = {
+    eyebrow: "Upcoming",
+    name: pick("name", 160) || subject.slice(0, 160),
+    date_display: pick("date_display", 80),
+    venue: pick("venue", 160),
+    lineup: pick("lineup", 600),
+    poster,
+    poster_alt: "",
+    tickets_url: ticket ? ticket.url : "",
+  };
+  ev.poster_alt = ev.name ? "Poster for " + ev.name : "Event poster";
+  const iso = dateOf(ev);
+  if (iso) ev.date = iso;
+  return ev;
+}
+// In date order among the other dated shows; one draft is only ever added once.
+async function addEvent(env, ev, inboxId) {
+  const dir = env.SITE_DIR ? env.SITE_DIR + "/" : "";
+  const path = dir + TYPE_PATHS.events;
+  const data = (await ghGetJson(env, path)) || { events: [] };
+  const list = Array.isArray(data.events) ? data.events : [];
+  if (list.some((e) => e && e.inbox_id === inboxId)) return false;
+  const item = { ...ev, inbox_id: inboxId };
+  let i = list.length;
+  if (item.date) {
+    const later = list.findIndex((x) => { const d = dateOf(x); return d && d > item.date; });
+    if (later >= 0) i = later;
+  }
+  list.splice(i, 0, item);
+  await ghPut(env, path, utf8ToB64(JSON.stringify({ events: list }, null, 2) + "\n"), "Email inbox: add show " + item.name);
+  return true;
+}
+
+// A draft travels inside its own approve link, signed so it can't be altered.
+async function draftLink(env, draft) {
+  const bytes = enc.encode(JSON.stringify({ ...draft, id: crypto.randomUUID(), exp: Date.now() + INBOX_DRAFT_DAYS * 864e5 }));
+  const d = b64url(bytes);
+  return `${(env.PUBLIC_URL || DEFAULT_PUBLIC_URL).replace(/\/+$/, "")}/inbox/approve?d=${d}&s=${await hmac(env.SESSION_SECRET, "inbox." + d)}`;
+}
+async function readDraft(env, d, s) {
+  if (!d || !s || !safeEqual(s, await hmac(env.SESSION_SECRET, "inbox." + d))) return null;
+  try {
+    const draft = JSON.parse(new TextDecoder().decode(bytesOfBin(atob(d.replace(/-/g, "+").replace(/_/g, "/")))));
+    return typeof draft.exp === "number" && Date.now() < draft.exp ? draft : null;
+  } catch { return null; }
+}
+const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function inboxPage(title, bodyHtml, status) {
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escHtml(title)}</title>
+<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#faf6f2;color:#17121a}main{max-width:520px;margin:0 auto;padding:40px 22px}h1{font-size:26px;letter-spacing:-.02em;margin:0 0 18px}dl{background:#fff;border:1px solid #eadfd8;border-radius:18px;padding:6px 20px;margin:0 0 22px}dt{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#77697b;margin-top:14px}dd{margin:2px 0 14px;overflow-wrap:anywhere}img{max-width:100%;border-radius:14px;display:block;margin:0 0 20px}button{font:600 16px system-ui,sans-serif;color:#fff;background:#e8367d;border:0;border-radius:100px;height:54px;padding:0 30px;width:100%;cursor:pointer}p{color:#5d5162}.warn{color:#b3261e;font-weight:600}</style>
+<main>${bodyHtml}</main></html>`, { status: status || 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+}
+function draftSummaryHtml(draft) {
+  const row = (k, v) => `<dt>${k}</dt><dd>${v ? escHtml(v) : '<span class="warn">Missing</span>'}</dd>`;
+  if (draft.k === "event") {
+    const e = draft.event, src = /^https?:/.test(e.poster) ? e.poster : "https://artmusic.co.nz/" + e.poster;
+    return (e.poster ? `<img src="${escHtml(src)}" alt="">` : "") +
+      `<dl>${row("Show", e.name)}${row("Date", e.date_display)}${row("Venue", e.venue)}${row("Line-up", e.lineup)}${row("Tickets link", e.tickets_url)}</dl>`;
+  }
+  return draft.news.map((n) => `<dl>${row("Headline", n.headline)}${row("Summary", n.summary)}${row("From", n.source)}${row("Link", n.link)}</dl>`).join("");
+}
+async function inboxApprove(env, request, url) {
+  const draft = await readDraft(env, url.searchParams.get("d"), url.searchParams.get("s"));
+  if (!draft || (draft.k !== "event" && draft.k !== "news")) {
+    return inboxPage("Link not valid", "<h1>This link isn't valid any more</h1><p>Approve links last " + INBOX_DRAFT_DAYS + " days. Email it in again and you'll get a fresh one.</p>", 410);
+  }
+  const what = draft.k === "event" ? "show" : "news";
+  if (request.method !== "POST") {
+    return inboxPage("Put this on the site?", `<h1>Put this ${what} on the A.R.T site?</h1>${draftSummaryHtml(draft)}` +
+      `<form method="post"><button type="submit">Put it on the site</button></form>` +
+      `<p>Something wrong? Close this page and nothing is added. You can fix details afterwards in the site editor.</p>`);
+  }
+  const added = draft.k === "event" ? await addEvent(env, draft.event, draft.id) : (await addNews(env, draft.news)) > 0;
+  return inboxPage("Done", added
+    ? `<h1>Done. It's on its way to the site</h1><p>It shows on artmusic.co.nz within a couple of minutes.</p>`
+    : `<h1>Already on the site</h1><p>This one was added earlier, so nothing changed.</p>`);
+}
+
+function eventText(e) {
+  return [["Show", e.name], ["Date", e.date_display], ["Venue", e.venue], ["Line-up", e.lineup], ["Tickets", e.tickets_url], ["Poster", !e.poster ? "" : /^https?:/.test(e.poster) ? "taken from the ticket page" : "attached"]]
+    .map(([k, v]) => `${k}: ${v || "(missing)"}`).join("\n");
+}
+async function sendReply(env, message, mail, text) {
+  try {
+    const EmailMessage = env.EMAIL_MESSAGE_CLASS || (await import("cloudflare:email")).EmailMessage;
+    const subj = "Re: " + (mail.subject || "your email");
+    const b64 = b64FromBytes(enc.encode(text + "\n\nA.R.T website inbox\n")).replace(/(.{76})/g, "$1\r\n");
+    const raw = [
+      `From: A.R.T website <${message.to}>`,
+      `To: <${message.from}>`,
+      `Subject: =?UTF-8?B?${b64FromBytes(enc.encode(subj))}?=`,
+      `Message-ID: <${crypto.randomUUID()}@${message.to.split("@")[1]}>`,
+      mail.messageId ? `In-Reply-To: ${mail.messageId}` : "",
+      mail.messageId ? `References: ${mail.messageId}` : "",
+      `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
+      "Auto-Submitted: auto-replied",
+      "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=utf-8",
+      "Content-Transfer-Encoding: base64",
+      "", b64, "",
+    ].filter((l, i) => l !== "" || i > 9).join("\r\n");
+    await message.reply(new EmailMessage(message.to, message.from, raw));
+  } catch (e) {
+    console.log("inbox: reply not sent:", String(e && e.message || e), "| reply was:", text.slice(0, 300));
+  }
+}
+
+async function handleInboxEmail(message, env) {
+  const mail = readEmail(new Uint8Array(await new Response(message.raw).arrayBuffer()));
+  const allowed = allowedSenders(env);
+  const envelope = String(message.from || "").toLowerCase();
+  // Auto-replies and mailing lists never get an answer (no mail loops).
+  const hdr = (k) => (message.headers && message.headers.get && message.headers.get(k)) || "";
+  if (/auto-(replied|generated)/i.test(hdr("auto-submitted")) || hdr("list-id") || /^(mailer-daemon|postmaster|no-?reply)@/i.test(envelope)) return;
+  if (!allowed.length || !allowed.includes(mail.from) ) {
+    message.setReject("This address only accepts mail from the A.R.T team.");
+    return;
+  }
+  const verdict = senderVerified([mail.auth, hdr("authentication-results")].filter(Boolean).join("\n"));
+  if (verdict === "no") { message.setReject("This message failed sender checks."); return; }
+  const trusted = verdict === "yes";
+
+  const links = linksIn(mail);
+  const kind = kindOf(mail, links);
+  if (kind === "news") {
+    const { items, problems } = await inboxNews(env, links);
+    const trouble = problems.length ? "\n\nCouldn't read: " + problems.join(", ") : "";
+    if (!items.length) return sendReply(env, message, mail, "I couldn't read an article from that email, so nothing was added." + trouble + "\n\nSend the article's link on its own line and I'll try again.");
+    const list = items.map((n) => `• ${n.headline}\n  ${n.link}`).join("\n");
+    if (trusted) {
+      const n = await addNews(env, items);
+      return sendReply(env, message, mail, (n ? `Added to the News section (${n}):\n\n${list}\n\nIt shows on artmusic.co.nz within a couple of minutes.` : `Already on the site, so nothing changed:\n\n${list}`) + trouble);
+    }
+    return sendReply(env, message, mail, `Ready to add to News:\n\n${list}\n\nTap to check and put it on the site:\n${await draftLink(env, { k: "news", news: items })}` + trouble);
+  }
+  if (kind === "event") {
+    const ev = await inboxEvent(env, mail, links);
+    if (!ev.poster) return sendReply(env, message, mail, "I need a poster to list a show. Send it again with the poster image attached (JPG or PNG) and I'll draft it.\n\nWhat I read so far:\n" + eventText(ev));
+    if (!ev.name) return sendReply(env, message, mail, "I couldn't work out the show's name. Send it again with the name as the email subject.");
+    const missing = ["date_display", "venue", "tickets_url"].filter((k) => !ev[k]).length;
+    return sendReply(env, message, mail, `Here's the show I drafted:\n\n${eventText(ev)}\n\n` +
+      (missing ? "Some details are missing. You can still add it and fill them in from the site editor, or send it again with them written in the email.\n\n" : "") +
+      `Tap to check and put it on the site:\n${await draftLink(env, { k: "event", event: ev })}\n\nNothing is added until you tap that. The link lasts ${INBOX_DRAFT_DAYS} days.`);
+  }
+  return sendReply(env, message, mail, "I couldn't tell what to add from that email, so nothing changed.\n\n• For news: send the article's link.\n• For a show: attach the poster and write the name, date, venue and ticket link.");
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors(env) });
@@ -297,7 +714,39 @@ export default {
     try {
       // Unauthenticated health/version check.
       if (url.pathname === "/api/version") {
-        return json(env, 200, { version: "2026-12-04", aiBound: !!env.AI, centreLogin: !!(env.SUPABASE_URL && env.SUPABASE_KEY), crmSync: !!(env.CRM_KEY && env.CRM_KEY.length >= 32), endpoints: ["login", "load", "save", "upload", "parse-url", "parse-poster", "crm/event"] });
+        return json(env, 200, { version: "2026-12-05", aiBound: !!env.AI, centreLogin: !!(env.SUPABASE_URL && env.SUPABASE_KEY), crmSync: !!(env.CRM_KEY && env.CRM_KEY.length >= 32), inbox: allowedSenders(env).length > 0, inboxRelay: !!(env.INBOX_RELAY_KEY && env.INBOX_RELAY_KEY.length >= 32), endpoints: ["login", "load", "save", "upload", "parse-url", "parse-poster", "crm/event"] });
+      }
+      // Mail handed over by the relay Worker that sits in the domain's own Cloudflare
+      // account. It gets back what to do with the message: bounce it, or send a reply.
+      if (url.pathname === "/api/inbox" && request.method === "POST") {
+        const key = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+        if (!env.INBOX_RELAY_KEY || env.INBOX_RELAY_KEY.length < 32 || !safeEqual(key, env.INBOX_RELAY_KEY)) return json(env, 401, { error: "Not allowed" });
+        const out = { reject: "", reply: "" };
+        const relayed = {
+          from: request.headers.get("X-Mail-From") || "",
+          to: request.headers.get("X-Mail-To") || "",
+          raw: request.body,
+          headers: new Headers({
+            "auto-submitted": request.headers.get("X-Mail-Auto-Submitted") || "",
+            "list-id": request.headers.get("X-Mail-List-Id") || "",
+            "authentication-results": request.headers.get("X-Mail-Auth") || "",
+          }),
+          setReject(reason) { out.reject = String(reason); },
+          async reply(m) { out.reply = m.raw; },
+        };
+        const capture = class { constructor(from, to, raw) { this.raw = raw; } };
+        try {
+          await handleInboxEmail(relayed, { ...env, AI: env.AI, EMAIL_MESSAGE_CLASS: capture });
+        } catch (e) {
+          console.log("inbox: failed:", String(e && e.stack || e));
+          out.reject = "Sorry, the A.R.T website inbox hit a problem. Please try again.";
+        }
+        return json(env, 200, out);
+      }
+
+      // Approve links from the email inbox: the signed link itself is the permission.
+      if (url.pathname === "/inbox/approve" && (request.method === "GET" || request.method === "POST")) {
+        return await inboxApprove(env, request, url);
       }
       if (url.pathname === "/api/login" && request.method === "POST") {
         const { password } = await request.json();
@@ -343,35 +792,13 @@ export default {
         return json(env, 200, { path });
       }
 
-      // ---- auto-fill: news from a URL (page metadata; no AI needed) ----
+      // ---- auto-fill: news from a URL (page metadata, reframed by AI when bound) ----
       if (url.pathname === "/api/parse-url" && request.method === "POST") {
         const raw = String((await request.json()).url || "").trim();
         if (!raw) return json(env, 400, { error: "Paste a link first" });
-        const { res, full, html } = await fetchHtml(raw);
-        if (!res.ok) return json(env, 502, { error: `Couldn't open that link (${res.status})` });
-        const host = new URL(res.url || full).hostname.replace(/^www\./, "");
-        let headline = metaTag(html, "og:title") || decodeEntities((html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || "").trim();
-        headline = headline.replace(/\s*[|–—-]\s*[^|–—-]{1,40}$/, "").trim(); // drop " | Site" suffix
-        let summary = metaTag(html, "og:description") || metaTag(html, "description") || "";
-        if (summary.length > 170) summary = summary.slice(0, 167).replace(/\s+\S*$/, "") + "…";
-        // Use the article's own share image directly (og:images are made to be embedded,
-        // so this shows instantly with no site rebuild). The editor can replace it.
-        let image = "";
-        const og = metaTag(html, "og:image") || metaTag(html, "twitter:image");
-        if (og) image = new URL(og, res.url || full).href;
-        const source = metaTag(html, "og:site_name") || host;
-
-        // Read the article with AI and reframe it around A.R.T (falls back to page metadata).
-        let tag = "";
-        if (env.AI) {
-          try {
-            const j = await reframeNews(env, html);
-            if (j.headline) headline = j.headline;
-            if (j.summary) summary = j.summary;
-            if (j.tag) tag = j.tag;
-          } catch { /* keep page-metadata values */ }
-        }
-        return json(env, 200, { label: tag, headline, summary, source, link: full, image, image_alt: headline ? headline.slice(0, 80) : "Article image" });
+        const n = await newsFromUrl(env, raw);
+        if (n.error) return json(env, 502, { error: n.error });
+        return json(env, 200, n);
       }
 
       // ---- auto-fill: event from a poster (Workers AI vision; graceful) ----
@@ -409,6 +836,16 @@ export default {
       return json(env, 404, { error: "Not found" });
     } catch (e) {
       return json(env, 500, { error: String(e.message || e) });
+    }
+  },
+
+  // Mail routed here by Cloudflare Email Routing (see "Email inbox" above).
+  async email(message, env, ctx) {
+    try {
+      await handleInboxEmail(message, env);
+    } catch (e) {
+      console.log("inbox: failed:", String(e && e.stack || e));
+      message.setReject("Sorry, the A.R.T website inbox hit a problem. Please try again.");
     }
   },
 };
