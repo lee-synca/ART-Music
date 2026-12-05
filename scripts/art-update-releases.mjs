@@ -109,7 +109,8 @@ for (const a of fresh) {
   const feats = full.artists.filter((x) => x.name !== "A.R.T").map((x) => x.name);
   const sub = isSingle
     ? `Single · ${year}${feats.length ? " · with " + esc(feats.join(", ")) : " · First Thursdays"}`
-    : `${full.album_type === "album" ? "Album" : "EP"} · ${year}`;
+    : `${full.album_type === "album" ? "Album" : full.total_tracks <= 3 ? "Single" : "EP"} · ${year}`;
+  // Spotify calls 1-3 track releases "single" and 4-6 track ones EPs (both album_type "single")
 
   // skip the row if this title is already in the tracklist (e.g. it was hand-curated)
   const already = html.includes(`>${esc(full.name)}</div>`);

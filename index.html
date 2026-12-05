@@ -39,8 +39,8 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
   <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" as="image" href="assets/img/hero-album-mobile.jpg" media="(max-width: 960px)" fetchpriority="high">
-  <link rel="preload" as="image" href="assets/img/hero-album.jpg" media="(min-width: 961px)" fetchpriority="high">
+  <link rel="preload" as="image" type="image/webp" href="assets/img/hero-album-mobile.webp" media="(max-width: 960px)" fetchpriority="high">
+  <link rel="preload" as="image" type="image/webp" href="assets/img/hero-album.webp" media="(min-width: 961px)" fetchpriority="high">
   <style>
     /* Self-hosted Instrument Sans (variable) — removes the render-blocking Google Fonts request that was the main mobile-LCP bottleneck */
     @font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('assets/fonts/instrument-sans-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -61,7 +61,7 @@
     "logo": "https://artmusic.co.nz/assets/img/logo-dark.png",
     "image": "https://artmusic.co.nz/assets/img/hero-desktop.jpg",
     "genre": ["R&B", "Island Soul", "Poly Reggae"],
-    "alternateName": ["Le Art", "A.R.T NZ"],
+    "alternateName": ["A.R.T NZ"],
     "foundingDate": "2013",
     "foundingLocation": {
       "@type": "Place",
@@ -178,13 +178,17 @@
   <header class="hero hero--album" id="top">
     <!-- STANDARD HERO PHOTO (commented out during the album promo)
     <picture class="hero__img">
+      <source type="image/webp" media="(max-width: 960px)" srcset="assets/img/hero-mobile.webp">
       <source media="(max-width: 960px)" srcset="assets/img/hero-mobile.jpg">
+      <source type="image/webp" srcset="assets/img/hero-desktop.webp">
       <img src="assets/img/hero-desktop.jpg" alt="Anastasia, Rosetta and T-R3X of A.R.T in pink studio light" fetchpriority="high">
     </picture>
     /STANDARD HERO PHOTO -->
     <!-- ALBUM-PROMO: backdrop (the album cover photograph, full bleed) -->
     <picture class="hero__scene">
+      <source type="image/webp" media="(max-width: 960px)" srcset="assets/img/hero-album-mobile.webp">
       <source media="(max-width: 960px)" srcset="assets/img/hero-album-mobile.jpg">
+      <source type="image/webp" srcset="assets/img/hero-album.webp">
       <img src="assets/img/hero-album.jpg" alt="Anastasia, Rosetta and T-R3X of A.R.T in white dresses, walking out of the sea at sunset" width="2400" height="2400" fetchpriority="high">
     </picture>
     <!-- /ALBUM-PROMO: backdrop -->
@@ -353,7 +357,7 @@
                 <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e0294046c559085232f53707817" alt="Why Don&rsquo;t We cover art">
                 <div>
                   <div class="track__title">Why Don&rsquo;t We</div>
-                  <div class="track__sub">EP · 2025</div>
+                  <div class="track__sub">Single · 2025</div>
                 </div>
               </div>
               <a class="play" href="https://open.spotify.com/album/2RgV5RjWh56BHpAdxJDzpB" aria-label="Play Why Don't We on Spotify" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></a>
@@ -493,7 +497,7 @@
                 <img class="track__art" loading="lazy" width="56" height="56" src="https://i.scdn.co/image/ab67616d00001e02050441a13598e6cb67069f18" alt="WTF Man cover art">
                 <div>
                   <div class="track__title">WTF Man</div>
-                  <div class="track__sub">EP · 2023</div>
+                  <div class="track__sub">Single · 2023</div>
                 </div>
               </div>
               <a class="play" href="https://open.spotify.com/album/4NtV9jaOuda0tPM7Yy5Z4x" aria-label="Play WTF Man on Spotify" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></a>
