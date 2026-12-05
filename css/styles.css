@@ -821,3 +821,21 @@ img { max-width: 100%; height: auto; }
   .ab-hero { min-height: 78vh; }
   .ab-hero__inner { padding-bottom: 48px; }
 }
+
+/* ---------- Release hero (album + EP pages): blurred cover backdrop, cover + vinyl on the right ---------- */
+.ab-hero--release { align-items: center; min-height: min(90vh, 880px); }
+.ab-hero--release .ab-hero__img img { object-position: 50% 50%; transform: scale(1.1); }
+.ab-hero--release .ab-hero__wash { background: linear-gradient(180deg, rgba(23,18,26,.62) 0%, rgba(23,18,26,.38) 38%, rgba(23,18,26,.88) 100%); }
+.ab-hero--release .ab-hero__inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 400px); column-gap: 64px; align-items: center; padding-top: 150px; padding-bottom: 88px; }
+.ab-hero--release h1 { font-size: clamp(52px, 7.2vw, 112px); }
+.ab-hero__art { grid-area: auto; margin-right: clamp(40px, 9vw, 140px); }
+.albumft__panel--listen { grid-template-columns: 1fr; grid-template-areas: "body" "tracks"; }
+.albumft__panel--listen .albumft__lede { max-width: 72ch; }
+@media (max-width: 960px) {
+  .ab-hero--release { min-height: 0; }
+  .ab-hero--release .ab-hero__inner { grid-template-columns: 1fr; row-gap: 30px; padding-top: 100px; padding-bottom: 48px; }
+  .ab-hero__art { order: -1; width: 60%; max-width: 250px; margin: 0; }
+  .albumft__panel--listen { grid-template-areas: "body" "tracks"; }
+}
+.track__title a { color: inherit; text-decoration: underline; text-decoration-color: rgba(232, 54, 125, .45); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.track__title a:hover { color: var(--coral); text-decoration-color: currentColor; }
