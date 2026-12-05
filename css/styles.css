@@ -839,3 +839,81 @@ img { max-width: 100%; height: auto; }
 }
 .track__title a { color: inherit; text-decoration: underline; text-decoration-color: rgba(232, 54, 125, .45); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .track__title a:hover { color: var(--coral); text-decoration-color: currentColor; }
+
+/* ---------- Hero with the text at the top (photos where faces sit low) ---------- */
+.ab-hero--top { align-items: flex-start; }
+.ab-hero--top .ab-hero__wash { background: linear-gradient(180deg, rgba(23,18,26,.78) 0%, rgba(23,18,26,.45) 42%, rgba(23,18,26,0) 62%, rgba(23,18,26,.35) 100%); }
+.ab-hero--top .ab-hero__inner { padding-top: 150px; padding-bottom: 0; }
+@media (max-width: 960px) { .ab-hero--top .ab-hero__inner { padding-top: 104px; } }
+
+/* ---------- Booking and press pages ---------- */
+.ab-book { padding: 60px 0 40px; }
+.ab-book__actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.ab-book .btn--white { height: 52px; padding: 0 28px; font-size: 15px; }
+.ab-book .connect__card { padding: 80px 60px; }
+.bk-mail { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.bk-hero__actions, .pk-jump { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+.bk-sec { padding: 96px 0 40px; }
+.bk-sec--tint { background: var(--card); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-bottom: 72px; margin-top: 56px; }
+.bk-sec h2 { font-size: clamp(36px, 4.6vw, 60px); margin: 14px 0 16px; }
+.bk-intro { font-size: 16px; color: var(--ink2); max-width: 42ch; }
+.bk-how, .bk-faq { display: grid; grid-template-columns: 5fr 7fr; gap: 72px; align-items: start; }
+.bk-steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line2); }
+.bk-steps li { display: grid; grid-template-columns: 56px 1fr; gap: 18px; padding: 28px 0; border-bottom: 1px solid var(--line); }
+.bk-steps__n { font-size: 13px; font-weight: 600; letter-spacing: .12em; color: var(--coral-text); padding-top: 6px; }
+.bk-steps h3, .bk-q h3 { font-size: clamp(21px, 2vw, 26px); letter-spacing: -.025em; line-height: 1.15; margin-bottom: 8px; }
+.bk-steps p, .bk-q p { font-size: 16px; color: var(--ink2); max-width: 60ch; }
+.bk-why { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 34px; }
+.bk-why__card { padding: 30px; background: var(--bg, #fff); }
+.bk-why__big { font-size: clamp(54px, 6vw, 80px); font-weight: 700; letter-spacing: -.05em; line-height: .9; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 18px; }
+.bk-why__card h3 { font-size: 21px; letter-spacing: -.02em; margin-bottom: 8px; }
+.bk-why__card p { font-size: 15px; color: var(--ink2); }
+.bk-stats { margin-top: 56px; padding: 0; }
+.bk-faq__list { border-top: 1px solid var(--line2); }
+.bk-q { padding: 26px 0; border-bottom: 1px solid var(--line); }
+
+.pk-sec { padding: 88px 0 24px; }
+.pk-sec h2 { font-size: clamp(32px, 4.2vw, 52px); margin-bottom: 26px; }
+.pk-sub { font-size: 24px; letter-spacing: -.02em; margin: 48px 0 0; }
+.pk-statsec { padding-top: 64px; }
+.pk-bio { display: grid; grid-template-columns: 1.4fr .6fr; gap: 48px; align-items: start; }
+.pk-short { padding: 24px; margin-bottom: 30px; }
+.pk-short p { margin: 10px 0 16px; font-size: 16.5px; }
+.pk-long p { font-size: 16.5px; max-width: 68ch; margin-bottom: 16px; }
+.pk-facts { padding: 8px 24px; margin: 0; }
+.pk-facts div { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.pk-facts div:last-child { border-bottom: 0; }
+.pk-facts dt { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); margin-bottom: 2px; }
+.pk-facts dd { margin: 0; font-weight: 600; }
+.pk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+.pk-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line2); }
+.pk-list li { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15.5px; display: flex; justify-content: space-between; gap: 16px; }
+.pk-list li > :first-child { font-weight: 600; }
+.pk-list li > :last-child { color: var(--ink2); text-align: right; }
+.pk-list .win { color: var(--coral-text); font-weight: 600; }
+.pk-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+.pk-note { font-size: 14px; color: var(--ink2); margin: -10px 0 24px; max-width: 70ch; }
+.pk-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.pk-photo { margin: 0; padding: 12px; display: flex; flex-direction: column; border-radius: 22px; }
+.pk-photo img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; display: block; }
+.pk-photo__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 6px 4px; font-size: 13.5px; color: var(--ink2); }
+.pk-photo__foot a { font-weight: 600; color: var(--coral-text); white-space: nowrap; }
+.pk-logo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 18px; }
+.pk-logo__tile { border-radius: 22px; padding: 44px 30px; display: grid; place-items: center; border: 1px solid var(--line); }
+.pk-logo__tile--dark { background: var(--ink); }
+.pk-logo__tile img { max-width: 260px; width: 70%; height: auto; }
+.pk-press { border-top: 1px solid var(--line2); }
+.pk-press a { display: block; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.pk-press a:hover strong { color: var(--coral-text); }
+.pk-press strong { display: block; font-size: 18px; letter-spacing: -.01em; }
+.pk-press span { font-size: 13.5px; color: var(--ink2); }
+@media (max-width: 960px) {
+  .bk-sec, .pk-sec { padding-top: 64px; }
+  .bk-how, .bk-faq, .pk-bio, .pk-two { grid-template-columns: 1fr; gap: 30px; }
+  .bk-why { grid-template-columns: 1fr; gap: 14px; }
+  .bk-steps li { grid-template-columns: 1fr; gap: 4px; padding: 24px 0; }
+  .pk-photos { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pk-logo { grid-template-columns: 1fr; }
+  .ab-book .connect__card { padding: 56px 24px; }
+}
+@media (max-width: 560px) { .pk-photos { grid-template-columns: 1fr; } .pk-list li { flex-direction: column; gap: 2px; } .pk-list li > :last-child { text-align: left; } }
