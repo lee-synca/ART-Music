@@ -25,6 +25,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://artmusic.co.nz/music/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://artmusic.co.nz/music/blank-canvas/</loc>
     <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
@@ -33,6 +39,12 @@
   <url>
     <loc>https://artmusic.co.nz/music/nanas-garage/</loc>
     <lastmod>2026-12-05</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://artmusic.co.nz/music/first-thursdays/</loc>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
